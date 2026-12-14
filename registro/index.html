@@ -27,7 +27,8 @@
   .incluye li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--tinta); }
   .incluye li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); }
 
-  .campo select { appearance: none; background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3cpath fill='%2355606E' d='M7 10l5 5 5-5z'/%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 420px) { .dos { grid-template-columns: 1fr; } }
 
   .error { color: #A23A2F; font-size: 14px; margin: -8px 0 14px; min-height: 1px; }
   .ok-box { background: var(--fondo-marca); border-radius: var(--radio); padding: 28px 24px; text-align: center; }
@@ -43,34 +44,27 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../comun.js"></script>
 <script>
-const RUBROS = [
-  { v: '', t: 'Elige el rubro de tu negocio' },
-  { v: 'salon_barberia', t: 'Salón de belleza / Barbería' },
-  { v: 'spa_estetica', t: 'Spa / Estética' },
-  { v: 'restaurante_cafe', t: 'Restaurante / Café' },
-  { v: 'tienda_retail', t: 'Tienda / Retail' },
-  { v: 'otro_servicios', t: 'Otro negocio de servicios' },
-];
-const CLAVE_PENDIENTE = 'kata-registro-pendiente';
+// Paso 1 de Kata self-service: SOLO la cuenta de la persona (nombre, apellido, correo, contraseña).
+// El negocio (nombre, rubro, color, logo, menú, agenda) se arma después, dentro del panel,
+// en pantallas separadas ("Mi negocio", "Mi menú"...) — no se pide nada de eso aquí.
 
 function pantallaFormulario(error) {
   $('#app').innerHTML = `
     <div class="kmark"><i></i><i></i><i></i><b></b></div>
     <span class="chip-prueba">✓ 15 días gratis · sin tarjeta</span>
     <h1>Crea tu cuenta Kata</h1>
-    <p class="lead">Un solo panel para tu negocio, sin instalación ni diseño a medida.</p>
+    <p class="lead">Un solo panel para tu negocio, sin instalación ni diseño a medida. El negocio lo armas tú, dentro del panel, en un momento.</p>
     <ul class="incluye">
       <li>Agenda de citas</li>
       <li>Menú de servicios conectado a la agenda</li>
       <li>Tarjeta de sellos, membresía y cupones (se activan cuando quieras)</li>
-      <li>Apareces en el Directorio Kata</li>
+      <li>Tu color y tu logo, no uno genérico</li>
     </ul>
     <form id="f" novalidate>
-      <div class="campo"><label for="rneg">Nombre de tu negocio</label><input id="rneg" type="text" autocomplete="organization" required maxlength="80"></div>
-      <div class="campo"><label for="rrubro">Rubro</label>
-        <select id="rrubro" required>${RUBROS.map((r) => `<option value="${r.v}">${esc(r.t)}</option>`).join('')}</select>
+      <div class="dos">
+        <div class="campo"><label for="rnom">Nombre</label><input id="rnom" type="text" autocomplete="given-name" required maxlength="60"></div>
+        <div class="campo"><label for="rape">Apellido</label><input id="rape" type="text" autocomplete="family-name" required maxlength="60"></div>
       </div>
-      <div class="campo"><label for="ryo">Tu nombre</label><input id="ryo" type="text" autocomplete="name" required maxlength="60"></div>
       <div class="campo"><label for="rem">Correo</label><input id="rem" type="email" autocomplete="username" required></div>
       <div class="campo"><label for="rpw">Contraseña</label><input id="rpw" type="password" autocomplete="new-password" required minlength="8"></div>
       <p class="error" id="err">${esc(error || '')}</p>
@@ -86,77 +80,43 @@ function pantallaRevisaCorreo(correo) {
     <div class="kmark"><i></i><i></i><i></i><b></b></div>
     <div class="ok-box">
       <h2>Revisa tu correo</h2>
-      <p>Te escribimos a <b>${esc(correo)}</b>. Abre el enlace que te mandamos, en este mismo celular o computadora, para activar tu cuenta y arrancar tu prueba de 15 días.</p>
+      <p>Te escribimos a <b>${esc(correo)}</b>. Abre el enlace que te mandamos para verificar tu cuenta. Al entrar por primera vez, armas tu negocio — nombre, color, logo y menú — paso a paso dentro del panel.</p>
     </div>
+    <p class="pie-login"><a href="../panel/">Ya verifiqué, entrar al panel</a></p>
   `;
-}
-
-function pantallaArmando() {
-  $('#app').innerHTML = `<div class="kmark"><i></i><i></i><i></i><b></b></div><p class="cargando">Armando tu panel…</p>`;
 }
 
 async function enviar(ev) {
   ev.preventDefault();
   const go = $('#go'); go.disabled = true; $('#err').textContent = '';
-  const negocio = $('#rneg').value.trim();
-  const rubro = $('#rrubro').value;
-  const tuNombre = $('#ryo').value.trim();
+  const nombre = $('#rnom').value.trim();
+  const apellido = $('#rape').value.trim();
   const correo = $('#rem').value.trim();
   const clave = $('#rpw').value;
 
-  if (!negocio) { $('#err').textContent = 'Escribe el nombre de tu negocio.'; go.disabled = false; return; }
-  if (!rubro) { $('#err').textContent = 'Elige un rubro.'; go.disabled = false; return; }
-  if (!tuNombre) { $('#err').textContent = 'Escribe tu nombre.'; go.disabled = false; return; }
+  if (!nombre || !apellido) { $('#err').textContent = 'Escribe tu nombre y apellido.'; go.disabled = false; return; }
   if (clave.length < 8) { $('#err').textContent = 'La contraseña debe tener al menos 8 caracteres.'; go.disabled = false; return; }
-
-  store.set(CLAVE_PENDIENTE, JSON.stringify({ negocio, rubro, tuNombre }));
 
   const { data, error } = await sb.auth.signUp({
     email: correo,
     password: clave,
-    options: { emailRedirectTo: location.href },
+    options: { data: { nombre, apellido }, emailRedirectTo: location.origin + '/panel/' },
   });
 
   if (error) {
-    store.del(CLAVE_PENDIENTE);
     $('#err').textContent = error.message === 'User already registered' ? 'Ese correo ya tiene una cuenta. Entra desde el panel.' : 'No pudimos crear tu cuenta. Revisa el correo e intenta de nuevo.';
     go.disabled = false;
     return;
   }
 
   if (data.session) {
-    await completarRegistro();
+    location.href = '../panel/';
   } else {
     pantallaRevisaCorreo(correo);
   }
 }
 
-async function completarRegistro() {
-  const pendienteTxt = store.get(CLAVE_PENDIENTE);
-  if (!pendienteTxt) return false;
-  const pendiente = JSON.parse(pendienteTxt);
-  pantallaArmando();
-  try {
-    const r = await rpc('self_registrar', { p_negocio: pendiente.negocio, p_tu_nombre: pendiente.tuNombre, p_rubro: pendiente.rubro });
-    store.del(CLAVE_PENDIENTE);
-    location.href = '../panel/';
-    return true;
-  } catch (e) {
-    store.del(CLAVE_PENDIENTE);
-    if (e.code === 'ya_existe') { location.href = '../panel/'; return true; }
-    pantallaFormulario('No pudimos armar tu panel. Escríbenos por WhatsApp y te ayudamos a mano.');
-    return false;
-  }
-}
-
-(async function iniciar() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (session && store.get(CLAVE_PENDIENTE)) {
-    const hecho = await completarRegistro();
-    if (hecho) return;
-  }
-  pantallaFormulario();
-})();
+pantallaFormulario();
 </script>
 </body>
 </html>
