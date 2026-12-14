@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4F0">
+<title>Agenda tu cita · Kata</title>
+<link rel="stylesheet" href="../comun.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@800&family=Gloock&display=swap" rel="stylesheet">
+<style>
+  .envolt { max-width: 460px; margin: 0 auto; padding: 28px 20px 70px; }
+  .cab { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .cab img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex: none; }
+  .cab h1 { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -.4px; color: #0D1B36; }
+  .cab p { font-size: 13.5px; color: var(--tinta-2); }
+  .paso-tit { font-size: 15px; font-weight: 700; margin: 22px 0 10px; color: #0D1B36; }
+  .lista-op { list-style: none; display: grid; gap: 8px; }
+  .lista-op button { width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--blanco); border: 1.5px solid var(--linea); border-radius: var(--radio); padding: 14px 16px; font-size: 14.5px; font-family: inherit; cursor: pointer; }
+  .lista-op button b { font-size: 14.5px; }
+  .lista-op button span { font-size: 13px; color: var(--tinta-2); }
+  .lista-op button.activo { border-color: var(--marca-2); background: var(--fondo-marca); }
+  .horas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .horas-grid button { padding: 11px 0; border-radius: 10px; border: 1.5px solid var(--linea); background: var(--blanco); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .horas-grid button.activo { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
+  .resumen { background: var(--fondo-marca); border-radius: var(--radio); padding: 18px; margin-bottom: 18px; font-size: 14px; }
+  .resumen b { display: block; font-size: 15.5px; margin-bottom: 4px; }
+  .volver { background: none; border: none; color: var(--tinta-2); font-size: 13.5px; margin-bottom: 14px; padding: 0; cursor: pointer; }
+  .tabs-login { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tabs-login button { flex: 1; padding: 10px; border-radius: 999px; border: 1.5px solid var(--linea); background: var(--blanco); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .tabs-login button.activo { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
+  .ok-box { background: var(--fondo-marca); border-radius: var(--radio); padding: 28px 24px; text-align: center; }
+  .ok-box h2 { font-family: "Gloock", serif; font-weight: 400; font-size: 24px; margin-bottom: 10px; color: var(--marca-2); }
+  .ok-box p { color: var(--tinta-2); }
+  .error { color: #A23A2F; font-size: 14px; margin: 6px 0; min-height: 1px; }
+  .cargando, .vacio { text-align: center; color: var(--tinta-2); padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="envolt" id="app"><p class="cargando">Cargando…</p></div>
+<script src="../vendor/supabase.js"></script>
+<script src="../comun.js"></script>
+<script>
+const SLUG = new URLSearchParams(location.search).get('n');
+let NEG = null;
+const RESERVA = { servicio: null, colaborador: null, fecha: null, hora: null };
+
+async function iniciar() {
+  if (!SLUG) { $('#app').innerHTML = '<p class="vacio">Falta el negocio en el enlace.</p>'; return; }
+  try { NEG = await rpc('agenda_publica', { p_slug: SLUG }); }
+  catch (e) { $('#app').innerHTML = `<p class="vacio">${msg(e)}</p>`; return; }
+  aplicarMarca({ color: NEG.color });
+  if (!NEG.servicios.length) { pintarCabecera(); $('#app').insertAdjacentHTML('beforeend', '<p class="vacio">Este negocio todavía no tiene servicios para agendar.</p>'); return; }
+  pasoServicio();
+}
+
+function pintarCabecera() {
+  $('#app').innerHTML = `
+    <div class="cab">
+      ${NEG.logo ? `<img src="${esc(NEG.logo)}" alt="">` : ''}
+      <div><h1>${esc(NEG.nombre)}</h1>${NEG.eslogan ? `<p>${esc(NEG.eslogan)}</p>` : ''}</div>
+    </div>
+  `;
+}
+
+function pasoServicio() {
+  pintarCabecera();
+  $('#app').insertAdjacentHTML('beforeend', `
+    <p class="paso-tit">¿Qué servicio quieres agendar?</p>
+    <ul class="lista-op" id="svcLista"></ul>
+  `);
+  $('#svcLista').innerHTML = NEG.servicios.map((s) => `
+    <li><button data-id="${s.id}"><span><b>${esc(s.nombre)}</b><br><span>${s.duracion_min ? s.duracion_min + ' min · ' : ''}${dinero(s.precio)}</span></span></button></li>
+  `).join('');
+  $$('#svcLista button').forEach((b) => b.onclick = () => { RESERVA.servicio = NEG.servicios.find((s) => s.id === b.dataset.id); pasoColaborador(); });
+}
+
+function pasoColaborador() {
+  const elegibles = NEG.colaboradores.filter((c) => !c.servicios.length || c.servicios.includes(RESERVA.servicio.id));
+  if (!elegibles.length) { RESERVA.colaborador = null; pasoFecha(); return; }
+  pintarCabecera();
+  $('#app').insertAdjacentHTML('beforeend', `
+    <button class="volver" onclick="pasoServicio()">← Cambiar servicio</button>
+    <p class="paso-tit">¿Con quién prefieres?</p>
+    <ul class="lista-op" id="colLista"></ul>
+  `);
+  const ops = [{ id: '', nombre: 'Sin preferencia' }, ...elegibles];
+  $('#colLista').innerHTML = ops.map((c) => `<li><button data-id="${c.id}"><b>${esc(c.nombre)}</b></button></li>`).join('');
+  $$('#colLista button').forEach((b) => b.onclick = () => { RESERVA.colaborador = b.dataset.id || null; pasoFecha(); });
+}
+
+function pasoFecha() {
+  pintarCabecera();
+  const dias = (NEG.horario && NEG.horario.dias) || [];
+  const codigos = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+  const opciones = [];
+  for (let i = 0; i < 14 && opciones.length < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    if (dias.includes(codigos[d.getDay()])) opciones.push(d);
+  }
+  $('#app').insertAdjacentHTML('beforeend', `
+    <button class="volver" onclick="pasoColaborador()">← Cambiar</button>
+    <p class="paso-tit">¿Qué día?</p>
+    <ul class="lista-op" id="fecLista"></ul>
+  `);
+  if (!opciones.length) { $('#fecLista').innerHTML = '<li class="vacio">No hay días disponibles por ahora.</li>'; return; }
+  $('#fecLista').innerHTML = opciones.map((d) => `<li><button data-f="${d.toISOString().slice(0, 10)}"><b>${d.toLocaleDateString('es-PA', { weekday: 'long', day: 'numeric', month: 'short' })}</b></button></li>`).join('');
+  $$('#fecLista button').forEach((b) => b.onclick = () => { RESERVA.fecha = b.dataset.f; pasoHora(); });
+}
+
+async function pasoHora() {
+  pintarCabecera();
+  $('#app').insertAdjacentHTML('beforeend', `
+    <button class="volver" onclick="pasoFecha()">← Cambiar día</button>
+    <p class="paso-tit">¿A qué hora?</p>
+    <div id="horasBox"><p class="cargando">Buscando horas…</p></div>
+  `);
+  let horas;
+  try { horas = await rpc('agenda_horas_disponibles', { p_slug: SLUG, p_servicio_id: RESERVA.servicio.id, p_fecha: RESERVA.fecha, p_colaborador_id: RESERVA.colaborador }); }
+  catch (e) { $('#horasBox').innerHTML = `<p class="vacio">${msg(e)}</p>`; return; }
+  if (!horas.length) { $('#horasBox').innerHTML = '<p class="vacio">No quedan horas libres ese día. Prueba otro día.</p>'; return; }
+  $('#horasBox').innerHTML = `<div class="horas-grid">${horas.map((h) => `<button data-h="${h}">${h}</button>`).join('')}</div>`;
+  $$('#horasBox button').forEach((b) => b.onclick = () => { RESERVA.hora = b.dataset.h; pasoConfirmar(); });
+}
+
+async function pasoConfirmar() {
+  const { data: { session } } = await sb.auth.getSession();
+  pintarCabecera();
+  $('#app').insertAdjacentHTML('beforeend', `
+    <button class="volver" onclick="pasoHora()">← Cambiar hora</button>
+    <div class="resumen">
+      <b>${esc(RESERVA.servicio.nombre)}</b>
+      ${new Date(RESERVA.fecha + 'T00:00').toLocaleDateString('es-PA', { weekday: 'long', day: 'numeric', month: 'long' })}, ${esc(RESERVA.hora)}
+    </div>
+  `);
+  if (session) { pintarDatosFinales(session); } else { pintarLogin(); }
+}
+
+function pintarLogin() {
+  $('#app').insertAdjacentHTML('beforeend', `
+    <div class="tabs-login">
+      <button id="tabNueva" class="activo">Soy nueva/o</button>
+      <button id="tabYa">Ya tengo cuenta</button>
+    </div>
+    <div id="loginBox"></div>
+  `);
+  $('#tabNueva').onclick = () => { $('#tabNueva').classList.add('activo'); $('#tabYa').classList.remove('activo'); formNueva(); };
+  $('#tabYa').onclick = () => { $('#tabYa').classList.add('activo'); $('#tabNueva').classList.remove('activo'); formYa(); };
+  formNueva();
+}
+
+function formNueva() {
+  $('#loginBox').innerHTML = `
+    <form id="fNueva" novalidate>
+      <div class="campo"><label for="clNom">Nombre</label><input id="clNom" required maxlength="60"></div>
+      <div class="campo"><label for="clApe">Apellido</label><input id="clApe" required maxlength="60"></div>
+      <div class="campo"><label for="clTel">WhatsApp</label><input id="clTel" required maxlength="20"></div>
+      <div class="campo"><label for="clCor">Correo</label><input id="clCor" type="email" required></div>
+      <div class="campo"><label for="clPw">Contraseña</label><input id="clPw" type="password" minlength="8" required></div>
+      <p class="error" id="clErr"></p>
+      <button class="btn ancho" id="clGo">Crear mi cuenta y agendar</button>
+    </form>
+  `;
+  $('#fNueva').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#clErr'); err.textContent = '';
+    const nombre = $('#clNom').value.trim(), apellido = $('#clApe').value.trim(), telefono = $('#clTel').value.trim(), correo = $('#clCor').value.trim(), clave = $('#clPw').value;
+    $('#clGo').disabled = true;
+    const { data, error } = await sb.auth.signUp({ email: correo, password: clave, options: { data: { nombre, apellido } } });
+    if (error) { err.textContent = error.message === 'User already registered' ? 'Ese correo ya tiene cuenta. Usa "Ya tengo cuenta".' : 'No pudimos crear tu cuenta. Intenta de nuevo.'; $('#clGo').disabled = false; return; }
+    if (!data.session) { $('#app').innerHTML = `<div class="ok-box"><h2>Revisa tu correo</h2><p>Te escribimos a <b>${esc(correo)}</b>. Abre el enlace para verificar tu cuenta y vuelve a este enlace para terminar tu cita.</p></div>`; return; }
+    confirmarReserva(nombre, apellido, telefono);
+  };
+}
+
+function formYa() {
+  $('#loginBox').innerHTML = `
+    <form id="fYa" novalidate>
+      <div class="campo"><label for="yaCor">Correo</label><input id="yaCor" type="email" required></div>
+      <div class="campo"><label for="yaPw">Contraseña</label><input id="yaPw" type="password" required></div>
+      <p class="error" id="yaErr"></p>
+      <button class="btn ancho" id="yaGo">Entrar y agendar</button>
+    </form>
+  `;
+  $('#fYa').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#yaErr'); err.textContent = '';
+    $('#yaGo').disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: $('#yaCor').value.trim(), password: $('#yaPw').value });
+    if (error) { err.textContent = 'Correo o contraseña incorrectos.'; $('#yaGo').disabled = false; return; }
+    const { data: { session } } = await sb.auth.getSession();
+    pintarDatosFinales(session);
+  };
+}
+
+function pintarDatosFinales(session) {
+  const meta = session.user.user_metadata || {};
+  $('#app').insertAdjacentHTML('beforeend', `
+    <form id="fFinal" novalidate>
+      <div class="campo"><label for="fNom">Nombre</label><input id="fNom" required value="${esc(meta.nombre || '')}"></div>
+      <div class="campo"><label for="fApe">Apellido</label><input id="fApe" required value="${esc(meta.apellido || '')}"></div>
+      <div class="campo"><label for="fTel">WhatsApp</label><input id="fTel" required maxlength="20"></div>
+      <p class="error" id="fErr"></p>
+      <button class="btn ancho" id="fGo">Confirmar cita</button>
+    </form>
+  `);
+  $('#fFinal').onsubmit = (ev) => { ev.preventDefault(); confirmarReserva($('#fNom').value.trim(), $('#fApe').value.trim(), $('#fTel').value.trim()); };
+}
+
+async function confirmarReserva(nombre, apellido, telefono) {
+  const btn = $('#fGo') || $('#clGo'); if (btn) btn.disabled = true;
+  const err = $('#fErr') || $('#clErr');
+  try {
+    await rpc('cita_reservar', { p_slug: SLUG, p_servicio_id: RESERVA.servicio.id, p_fecha: RESERVA.fecha, p_hora: RESERVA.hora, p_colaborador_id: RESERVA.colaborador, p_nombre: nombre, p_apellido: apellido, p_telefono: telefono });
+    $('#app').innerHTML = `<div class="ok-box"><h2>¡Listo!</h2><p>Tu cita en ${esc(NEG.nombre)} quedó para ${new Date(RESERVA.fecha + 'T00:00').toLocaleDateString('es-PA', { weekday: 'long', day: 'numeric', month: 'long' })} a las ${esc(RESERVA.hora)}.</p></div>`;
+  } catch (e) {
+    if (err) err.textContent = msg(e);
+    if (btn) btn.disabled = false;
+    if (e.code === 'cita_ocupada') pasoHora();
+  }
+}
+
+iniciar();
+</script>
+</body>
+</html>

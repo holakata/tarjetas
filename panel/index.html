@@ -196,6 +196,14 @@
   .chk-srv:first-child { border-top: 0; }
   .chk-srv input { width: 20px; min-height: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--marca-2); }
   .srv-check-lista { max-height: 220px; overflow-y: auto; margin-bottom: 16px; }
+  .cita-lista { list-style: none; }
+  .cita-lista li { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--linea); }
+  .cita-lista li:first-child { border-top: 0; }
+  .cita-lista .hora { flex: none; width: 52px; font-weight: 700; font-size: 14px; color: var(--marca-2); }
+  .cita-lista .info { flex: 1; min-width: 0; }
+  .cita-lista .info b { display: block; font-size: 15px; }
+  .cita-lista .info span { font-size: 13px; color: var(--tinta-2); }
+  .cita-lista .cancelada .info { opacity: .5; text-decoration: line-through; }
 </style>
 </head>
 <body>
@@ -1061,8 +1069,46 @@ function pintarAgenda() {
       </ul>
       <button class="btn ancho" style="margin-top:14px" onclick="abrirColaborador()">+ Agregar colaborador</button>
     </div>
+
+    <div class="ag-bloque">
+      <h3>Tu enlace para agendar</h3>
+      <p class="sub">Compártelo con tus clientes para que vean tus horas y agenden solos.</p>
+      <div class="acciones"><a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Agenda tu cita en ${NEG.nombre}: ${BASE}agenda/?n=${NEG.slug}`)}">Compartir por WhatsApp</a></div>
+      <p class="nota" style="margin-top:10px;word-break:break-all">${esc(BASE)}agenda/?n=${esc(NEG.slug)}</p>
+    </div>
+
+    <div class="ag-bloque">
+      <h3>Citas</h3>
+      <div class="campo"><input id="citaFecha" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+      <ul class="cita-lista" id="citaLista"><li class="vacio">Cargando…</li></ul>
+    </div>
   `;
   $('#agHorBtn').onclick = abrirHorario;
+  $('#citaFecha').onchange = () => pintarCitasDia($('#citaFecha').value);
+  pintarCitasDia($('#citaFecha').value);
+}
+
+async function pintarCitasDia(fecha) {
+  const ul = $('#citaLista');
+  if (!ul) return;
+  ul.innerHTML = '<li class="vacio">Cargando…</li>';
+  let citas;
+  try { citas = await rpc('mi_citas_dia', { p_fecha: fecha }); } catch (e) { ul.innerHTML = `<li class="vacio">${msg(e)}</li>`; return; }
+  if (!citas.length) { ul.innerHTML = '<li class="vacio">Sin citas ese día.</li>'; return; }
+  ul.innerHTML = citas.map((c) => `
+    <li class="${c.estado === 'cancelada' ? 'cancelada' : ''}">
+      <span class="hora">${esc(c.hora_inicio)}</span>
+      <div class="info"><b>${esc(c.cliente || 'Cliente')}</b><span>${esc(c.servicio)}${c.colaborador ? ' · ' + esc(c.colaborador) : ''}${c.telefono ? ' · ' + esc(c.telefono) : ''}</span></div>
+      ${c.estado !== 'cancelada' ? `<details class="menu"><summary aria-label="Más opciones">⋯</summary><div class="menu-op">
+        <button onclick="cambiarEstadoCita('${c.id}','completada','${fecha}')">Marcar atendida</button>
+        <button class="peligro" onclick="cambiarEstadoCita('${c.id}','cancelada','${fecha}')">Cancelar</button>
+      </div></details>` : ''}
+    </li>`).join('');
+}
+
+async function cambiarEstadoCita(id, estado, fecha) {
+  try { await rpc('mi_cita_estado', { p_id: id, p_estado: estado }); toast(estado === 'cancelada' ? 'Cita cancelada.' : 'Marcada como atendida.', 'ok'); pintarCitasDia(fecha); }
+  catch (e) { toast(msg(e), 'mal'); }
 }
 
 function abrirHorario() {

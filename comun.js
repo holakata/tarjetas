@@ -74,6 +74,11 @@ const MENSAJES = {
   servicio: 'No encontramos ese servicio.',
   horario: 'Revisa los días y las horas.',
   colaborador: 'No encontramos ese colaborador.',
+  negocio_no_encontrado: 'No encontramos este negocio.',
+  servicio_no_encontrado: 'Escoge un servicio de la lista.',
+  sin_horario: 'Este negocio todavía no pone su horario de atención.',
+  cita_ocupada: 'Esa hora ya se ocupó. Escoge otra.',
+  estado_invalido: 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
