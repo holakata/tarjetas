@@ -250,19 +250,59 @@ async function enviarMiNegocio(ev) {
   if (!nombre) { err.textContent = 'Escribe el nombre de tu negocio.'; return; }
   if (!rubroEl) { err.textContent = 'Escoge tu rubro.'; return; }
   go.disabled = true;
+  const identidad = $('input[name=identidad]:checked').value;
   try {
     await rpc('mi_negocio_crear', {
       p_nombre: nombre,
       p_eslogan: $('#neslo').value.trim(),
       p_rubro: rubroEl.value,
       p_color: $('input[name=color]:checked').value,
-      p_identidad: $('input[name=identidad]:checked').value,
+      p_identidad: identidad,
       p_resena: $('#nresena') ? $('#nresena').value.trim() : '',
       p_telefono: $('#ntel').value.trim(),
     });
-    await iniciar();
+    pantallaSubirLogo(identidad);
   } catch (e) {
     err.textContent = msg(e); go.disabled = false;
+  }
+}
+
+/* ---------- Último sub-paso: subir logo o foto ---------- */
+function pantallaSubirLogo(identidad) {
+  const esFoto = identidad === 'foto_personal';
+  document.title = 'Sube tu ' + (esFoto ? 'foto' : 'logo') + ' · Kata Studio';
+  $('#app').innerHTML = `<div class="armar">
+    <div class="kmark"><i></i><i></i><i></i><b></b></div>
+    <span class="paso-chip">Ya casi</span>
+    <h1>Sube tu ${esFoto ? 'foto' : 'logo'}</h1>
+    <p class="lead">${esFoto ? 'Tus clientes la van a ver en tu perfil y en tu menú.' : 'Así tus clientes reconocen tu marca en tu perfil y tu menú.'} Puedes cambiarla cuando quieras desde el panel.</p>
+    <div class="campo"><input id="flogo" type="file" accept="image/png,image/jpeg,image/webp"></div>
+    <p class="error" id="lerr"></p>
+    <button class="btn ancho" id="lgo">Guardar y entrar a mi panel</button>
+    <p style="text-align:center;margin-top:10px"><button type="button" class="enlace" id="lskip">Hacerlo después</button></p>
+  </div>`;
+  $('#lskip').onclick = () => iniciar();
+  $('#lgo').onclick = subirLogo;
+}
+
+async function subirLogo() {
+  const f = $('#flogo').files[0];
+  const err = $('#lerr'); err.textContent = '';
+  if (!f) { return iniciar(); }
+  if (f.size > 3 * 1024 * 1024) { err.textContent = 'La imagen pesa más de 3 MB. Usa una más liviana.'; return; }
+  $('#lgo').disabled = true;
+  try {
+    const NEG2 = await rpc('panel_negocio');
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const ruta = `${NEG2.slug}/logo.${ext}`;
+    const { error: upErr } = await sb.storage.from('logos').upload(ruta, f, { upsert: true, cacheControl: '3600' });
+    if (upErr) throw upErr;
+    const { data: pub } = sb.storage.from('logos').getPublicUrl(ruta);
+    await rpc('mi_logo_guardar', { p_url: pub.publicUrl + '?v=' + Date.now() });
+    await iniciar();
+  } catch (e) {
+    err.textContent = 'No se pudo subir la imagen. Prueba de nuevo o hazlo después desde el panel.';
+    $('#lgo').disabled = false;
   }
 }
 

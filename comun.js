@@ -69,6 +69,7 @@ const MENSAJES = {
   ya_tiene_negocio: 'Esta cuenta ya tiene un negocio armado.',
   rubro_invalido: 'Escoge un rubro de la lista.',
   no_auth: 'Tu sesión terminó. Vuelve a entrar.',
+  sin_negocio: 'Esta cuenta no tiene un negocio asignado.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
