@@ -177,6 +177,25 @@
   .svc-mod.dom { background: #E3F2EA; color: var(--ok); }
   .veloc { position: fixed; inset: 0; background: rgba(23,32,43,.55); z-index: 60; display: grid; place-items: center; padding: 20px; overflow-y: auto; }
   .veloc .tarjeta { max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto; }
+
+  /* Mi agenda */
+  .ag-bloque { background: var(--blanco); border-radius: var(--radio); padding: 22px; box-shadow: var(--sombra); margin-bottom: 18px; }
+  .ag-bloque h3 { font-size: 17px; margin-bottom: 4px; }
+  .ag-bloque .sub { margin-bottom: 14px; }
+  .dias-chk { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .dias-chk label { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--linea); cursor: pointer; font-weight: 700; font-size: 13px; margin: 0; min-height: 0; }
+  .dias-chk label:has(input:checked) { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
+  .dias-chk input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .col-lista { list-style: none; }
+  .col-lista li { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--linea); }
+  .col-lista li:first-child { border-top: 0; }
+  .col-lista .info { flex: 1; min-width: 0; }
+  .col-lista .info b { display: block; font-size: 15.5px; }
+  .col-lista .info span { font-size: 13px; color: var(--tinta-2); }
+  .chk-srv { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--linea); font-size: 14.5px; }
+  .chk-srv:first-child { border-top: 0; }
+  .chk-srv input { width: 20px; min-height: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--marca-2); }
+  .srv-check-lista { max-height: 220px; overflow-y: auto; margin-bottom: 16px; }
 </style>
 </head>
 <body>
@@ -345,7 +364,7 @@ function marco() {
       ${MODO() === 'recepcion' ? '<button class="tab" data-t="canjear"><span class="l">Buscar cliente</span><span class="c">Buscar</span></button><button class="tab" data-t="mostrador"><span class="l">QR para crear tarjeta</span><span class="c">QR</span></button>'
         : `<button class="tab" data-t="mostrador"><span class="l">QR del mostrador</span><span class="c">QR</span></button><button class="tab" data-t="canjear">${MODO() === 'ambos' ? '<span class="l">Buscar cliente</span><span class="c">Buscar</span>' : 'Canjear'}</button>`}
       <button class="tab" data-t="clientes">Clientes</button>
-      ${DUENO() ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button>' : ''}
+      ${DUENO() ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button><button class="tab" data-t="agenda">Agenda</button>' : ''}
       <button class="tab" data-t="regalos"><span class="l">Tarjetas de regalo</span><span class="c">Regalos</span></button>
       <button class="tab" data-t="vip"><span class="l">${esc((NEG.config.vip && NEG.config.vip.nombre) || 'Club')}</span><span class="c">Club</span></button>
       ${PUEDE('programa') ? '<button class="tab" data-t="programa">Programa</button>' : ''}
@@ -382,7 +401,7 @@ async function ir(t) {
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   clearTimeout(tTimer); clearInterval(cTimer); await detenerLector();
   document.body.classList.remove('full');
-  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno, menu: miMenu })[t]();
+  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno, menu: miMenu, agenda: miAgenda })[t]();
 }
 
 const MODO = () => (NEG && NEG.config.modo) || 'cliente';
@@ -1001,6 +1020,126 @@ function abrirUbicacion() {
     try { await rpc('mi_ubicacion_guardar', { p_ubicacion: $('#ubI', v).value.trim() }); v.remove(); miMenu(); }
     catch (e) { $('#ubErr', v).textContent = msg(e); $('#ubGo', v).disabled = false; }
   };
+}
+
+/* ---------- Mi agenda: horario y colaboradores (lado del negocio) ---------- */
+let AGENDA_DATOS = null;
+const DIAS = [['lun', 'L'], ['mar', 'M'], ['mie', 'X'], ['jue', 'J'], ['vie', 'V'], ['sab', 'S'], ['dom', 'D']];
+const DIAS_NOMBRE = { lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo' };
+
+async function miAgenda() {
+  $('#cont').innerHTML = '<p class="cargando">Cargando…</p>';
+  try { AGENDA_DATOS = await rpc('mi_agenda_listar'); } catch (e) { $('#cont').innerHTML = `<div class="tarjeta"><p class="error">${msg(e)}</p></div>`; return; }
+  pintarAgenda();
+}
+
+function pintarAgenda() {
+  const h = AGENDA_DATOS.horario || {};
+  const dias = (h.dias || []).map((d) => DIAS_NOMBRE[d]).join(', ');
+  const col = AGENDA_DATOS.colaboradores || [];
+  $('#cont').innerHTML = `
+    <h2 class="tit">Agenda</h2>
+    <p class="sub">Tu horario y quién atiende cada servicio. Esto es lo que después decide qué horas le salen a tus clientes.</p>
+
+    <div class="ag-bloque">
+      <h3>Tu horario</h3>
+      <p class="sub">${dias && h.desde && h.hasta ? `Atiendes ${esc(dias)}, de ${esc(h.desde)} a ${esc(h.hasta)}.` : 'Todavía no pones tu horario.'}</p>
+      <button class="btn claro" id="agHorBtn">${h.desde ? 'Cambiar horario' : 'Poner mi horario'}</button>
+    </div>
+
+    <div class="ag-bloque">
+      <h3>Colaboradores</h3>
+      <p class="sub">Quién hace cada servicio. Si un servicio no está marcado con nadie, cualquiera lo puede atender.</p>
+      <ul class="col-lista">
+        ${col.length ? col.map((c) => `<li>
+            <div class="info"><b>${esc(c.nombre)}</b><span>${c.servicios.length ? c.servicios.length + ' servicio' + (c.servicios.length === 1 ? '' : 's') : 'Sin servicios asignados'}</span></div>
+            <details class="menu"><summary aria-label="Más opciones">⋯</summary><div class="menu-op">
+              <button onclick='abrirColaborador(${JSON.stringify(c).replace(/'/g, "&#39;")})'>Editar</button>
+              <button class="peligro" onclick="borrarColaborador('${c.id}')">Eliminar</button>
+            </div></details>
+          </li>`).join('') : '<li class="vacio">Todavía no agregas a nadie. Si trabajas sola, puedes dejarlo así.</li>'}
+      </ul>
+      <button class="btn ancho" style="margin-top:14px" onclick="abrirColaborador()">+ Agregar colaborador</button>
+    </div>
+  `;
+  $('#agHorBtn').onclick = abrirHorario;
+}
+
+function abrirHorario() {
+  const h = AGENDA_DATOS.horario || {};
+  const diasHoy = h.dias || ['lun', 'mar', 'mie', 'jue', 'vie'];
+  const v = document.createElement('div'); v.className = 'veloc';
+  v.innerHTML = `<form class="tarjeta" novalidate>
+    <h2 class="tit" style="font-size:20px;margin-bottom:4px">Tu horario</h2>
+    <p class="sub">¿Qué días atiendes y en qué horas?</p>
+    <div class="dias-chk">
+      ${DIAS.map(([v2, l]) => `<label><input type="checkbox" name="agDia" value="${v2}" ${diasHoy.includes(v2) ? 'checked' : ''}>${l}</label>`).join('')}
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="agDesde">Desde</label><input id="agDesde" type="time" value="${h.desde || '08:00'}"></div>
+      <div class="campo"><label for="agHasta">Hasta</label><input id="agHasta" type="time" value="${h.hasta || '17:00'}"></div>
+    </div>
+    <p class="error" id="agErr"></p>
+    <button class="btn ancho" id="agGo">Guardar</button>
+    <p style="text-align:center"><button type="button" class="enlace" id="agNo">Cancelar</button></p>
+  </form>`;
+  document.body.appendChild(v);
+  $('#agNo', v).onclick = () => v.remove();
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  $('form', v).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#agErr', v); err.textContent = '';
+    const dias = $$('input[name=agDia]:checked', v).map((i) => i.value);
+    const desde = $('#agDesde', v).value, hasta = $('#agHasta', v).value;
+    if (!dias.length) { err.textContent = 'Escoge al menos un día.'; return; }
+    if (!desde || !hasta || desde >= hasta) { err.textContent = 'Revisa las horas: la de inicio debe ser antes que la de cierre.'; return; }
+    $('#agGo', v).disabled = true;
+    try {
+      await rpc('mi_horario_guardar', { p_dias: dias, p_desde: desde, p_hasta: hasta });
+      v.remove(); miAgenda();
+    } catch (e) { err.textContent = msg(e); $('#agGo', v).disabled = false; }
+  };
+}
+
+function abrirColaborador(c = null) {
+  const servicios = AGENDA_DATOS.servicios || [];
+  const yaTiene = c ? c.servicios : [];
+  const v = document.createElement('div'); v.className = 'veloc';
+  v.innerHTML = `<form class="tarjeta" novalidate>
+    <h2 class="tit" style="font-size:20px;margin-bottom:12px">${c ? 'Editar colaborador' : 'Nuevo colaborador'}</h2>
+    <div class="campo"><label for="colN">Nombre</label><input id="colN" type="text" maxlength="60" required value="${c ? esc(c.nombre) : ''}"></div>
+    <label>¿Qué servicios hace?</label>
+    <div class="srv-check-lista">
+      ${servicios.length ? servicios.map((s) => `<label class="chk-srv"><input type="checkbox" name="colSrv" value="${s.id}" ${yaTiene.includes(s.id) ? 'checked' : ''}>${esc(s.nombre)}</label>`).join('') : '<p class="nota">Primero agrega servicios en "Mi menú".</p>'}
+    </div>
+    <p class="error" id="colErr"></p>
+    <button class="btn ancho" id="colGo">Guardar</button>
+    <p style="text-align:center"><button type="button" class="enlace" id="colNo">Cancelar</button></p>
+  </form>`;
+  document.body.appendChild(v);
+  $('#colNo', v).onclick = () => v.remove();
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  $('form', v).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#colErr', v); err.textContent = '';
+    const nombre = $('#colN', v).value.trim();
+    if (!nombre) { err.textContent = 'Escribe el nombre.'; return; }
+    $('#colGo', v).disabled = true;
+    try {
+      await rpc('mi_colaborador_guardar', {
+        p_id: c ? c.id : null,
+        p_nombre: nombre,
+        p_servicios: $$('input[name=colSrv]:checked', v).map((i) => i.value),
+      });
+      v.remove(); toast(c ? 'Colaborador actualizado.' : 'Colaborador agregado.', 'ok'); miAgenda();
+    } catch (e) { err.textContent = msg(e); $('#colGo', v).disabled = false; }
+  };
+}
+
+async function borrarColaborador(id) {
+  if (!confirm('¿Eliminar este colaborador?')) return;
+  try { await rpc('mi_colaborador_borrar', { p_id: id }); toast('Colaborador eliminado.', 'ok'); miAgenda(); }
+  catch (e) { toast(msg(e), 'mal'); }
 }
 
 document.addEventListener('click', (e) => { document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });

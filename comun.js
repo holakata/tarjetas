@@ -72,6 +72,8 @@ const MENSAJES = {
   sin_negocio: 'Esta cuenta no tiene un negocio asignado.',
   precio: 'Revisa el precio.',
   servicio: 'No encontramos ese servicio.',
+  horario: 'Revisa los días y las horas.',
+  colaborador: 'No encontramos ese colaborador.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
