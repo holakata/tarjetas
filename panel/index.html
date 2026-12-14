@@ -163,6 +163,20 @@
   .identidad label:has(input:checked) { border-color: var(--marca); background: var(--fondo-marca); }
   .identidad b { font-size: 14.5px; } .identidad span { font-size: 12.5px; color: var(--tinta-2); font-weight: 400; }
   .identidad input { width: 18px; min-height: 18px; height: 18px; margin: 0 0 4px; accent-color: var(--marca-2); }
+
+  /* Mi menú */
+  .svc-ubi { background: var(--fondo-marca); border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .svc-ubi span { font-size: 14px; color: var(--marca-2); font-weight: 600; }
+  .svc-lista { list-style: none; }
+  .svc-lista li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linea); }
+  .svc-lista li:first-child { border-top: 0; }
+  .svc-lista .info { flex: 1; min-width: 0; }
+  .svc-lista .info b { display: block; font-size: 15.5px; }
+  .svc-lista .info span { font-size: 13px; color: var(--tinta-2); }
+  .svc-mod { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #EEE; color: #666; white-space: nowrap; }
+  .svc-mod.dom { background: #E3F2EA; color: var(--ok); }
+  .veloc { position: fixed; inset: 0; background: rgba(23,32,43,.55); z-index: 60; display: grid; place-items: center; padding: 20px; overflow-y: auto; }
+  .veloc .tarjeta { max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -233,6 +247,9 @@ function pantallaMiNegocio() {
       <div class="campo"><label for="ntel">Tu WhatsApp</label><input id="ntel" type="tel" inputmode="numeric" maxlength="8" placeholder="Ej: 61234567"></div>
       <p class="nota" style="margin:-10px 0 16px">Este número es para que Kata te avise de tu cuenta (prueba, pagos, novedades) — no es el que ven tus clientes. Ese lo defines más adelante en tu menú.</p>
 
+      <div class="campo"><label for="nubi">Dirección de tu local (si atiendes en un lugar fijo)</label><input id="nubi" type="text" maxlength="140" placeholder="Ej: Vía España, PH Torre X, Panamá"></div>
+      <p class="nota" style="margin:-10px 0 16px">Déjalo vacío si solo atiendes a domicilio. Es una sola dirección — si tienes más de un local, eso es un plan distinto, avísame.</p>
+
       <p class="nota" style="margin-bottom:14px">El logo o foto se suben después, desde el panel.</p>
       <p class="error" id="nerr"></p>
       <button class="btn ancho" id="ngo">Terminar y entrar a mi panel</button>
@@ -260,6 +277,7 @@ async function enviarMiNegocio(ev) {
       p_identidad: identidad,
       p_resena: $('#nresena') ? $('#nresena').value.trim() : '',
       p_telefono: $('#ntel').value.trim(),
+      p_ubicacion: $('#nubi').value.trim(),
     });
     pantallaSubirLogo(identidad);
   } catch (e) {
@@ -327,6 +345,7 @@ function marco() {
       ${MODO() === 'recepcion' ? '<button class="tab" data-t="canjear"><span class="l">Buscar cliente</span><span class="c">Buscar</span></button><button class="tab" data-t="mostrador"><span class="l">QR para crear tarjeta</span><span class="c">QR</span></button>'
         : `<button class="tab" data-t="mostrador"><span class="l">QR del mostrador</span><span class="c">QR</span></button><button class="tab" data-t="canjear">${MODO() === 'ambos' ? '<span class="l">Buscar cliente</span><span class="c">Buscar</span>' : 'Canjear'}</button>`}
       <button class="tab" data-t="clientes">Clientes</button>
+      ${DUENO() ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button>' : ''}
       <button class="tab" data-t="regalos"><span class="l">Tarjetas de regalo</span><span class="c">Regalos</span></button>
       <button class="tab" data-t="vip"><span class="l">${esc((NEG.config.vip && NEG.config.vip.nombre) || 'Club')}</span><span class="c">Club</span></button>
       ${PUEDE('programa') ? '<button class="tab" data-t="programa">Programa</button>' : ''}
@@ -363,7 +382,7 @@ async function ir(t) {
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   clearTimeout(tTimer); clearInterval(cTimer); await detenerLector();
   document.body.classList.remove('full');
-  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno })[t]();
+  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno, menu: miMenu })[t]();
 }
 
 const MODO = () => (NEG && NEG.config.modo) || 'cliente';
@@ -876,6 +895,112 @@ function pintarRegalos() {
         ${PUEDE('regalos_anular') && activa ? `<button class="peligro" onclick="anularRegalo('${g.codigo}', ${esc(JSON.stringify(g.para))})">Anular</button>` : ''}
       </div></details>`}</div></li>`;
   }).join('') : `<li class="vacio">${vacio}</li>`;
+}
+
+/* ---------- Mi menú ---------- */
+let MENU_DATOS = null;
+const MOD_TXT = { domicilio: 'A domicilio', establecimiento: 'En tu local' };
+
+async function miMenu() {
+  $('#cont').innerHTML = '<p class="cargando">Cargando…</p>';
+  try { MENU_DATOS = await rpc('mi_menu_listar'); } catch (e) { $('#cont').innerHTML = `<div class="tarjeta"><p class="error">${msg(e)}</p></div>`; return; }
+  pintarMenu();
+}
+
+function pintarMenu() {
+  const porTiempo = MENU_DATOS.tipo_menu === 'tiempo';
+  const srv = MENU_DATOS.servicios || [];
+  $('#cont').innerHTML = `
+    <h2 class="tit">Mi menú</h2>
+    <p class="sub">${porTiempo ? 'Tus servicios, con precio y duración.' : 'Tus productos o servicios, con precio y categoría.'} Esto es lo que ven tus clientes.</p>
+    <div class="svc-ubi"><span>📍 ${MENU_DATOS.ubicacion ? esc(MENU_DATOS.ubicacion) : 'Todavía no pusiste tu dirección — hace falta si algún servicio es "en tu local".'}</span>
+      <button type="button" class="enlace" id="svcUbiBtn" style="padding:0">${MENU_DATOS.ubicacion ? 'Cambiar' : 'Agregar'}</button></div>
+    <div class="tarjeta">
+      <ul class="svc-lista" id="svcLista">
+        ${srv.length ? srv.map((s) => `<li>
+            <div class="info"><b>${esc(s.nombre)}</b><span>${dinero(s.precio)}${porTiempo && s.duracion_min ? ' · ' + s.duracion_min + ' min' : ''}${!porTiempo && s.categoria ? ' · ' + esc(s.categoria) : ''}</span></div>
+            <span class="svc-mod ${s.modalidad === 'domicilio' ? 'dom' : ''}">${MOD_TXT[s.modalidad] || s.modalidad}</span>
+            <details class="menu"><summary aria-label="Más opciones">⋯</summary><div class="menu-op">
+              <button onclick='abrirServicio(${JSON.stringify(s).replace(/'/g, "&#39;")})'>Editar</button>
+              <button class="peligro" onclick="borrarServicio('${s.id}')">Eliminar</button>
+            </div></details>
+          </li>`).join('') : '<li class="vacio">Todavía no agregas nada. Empieza con tu primer servicio.</li>'}
+      </ul>
+    </div>
+    <button class="btn ancho" style="margin-top:16px" onclick="abrirServicio()">+ Agregar servicio</button>
+  `;
+  $('#svcUbiBtn').onclick = abrirUbicacion;
+}
+
+function abrirServicio(s = null) {
+  const porTiempo = MENU_DATOS.tipo_menu === 'tiempo';
+  const v = document.createElement('div'); v.className = 'veloc';
+  v.innerHTML = `<form class="tarjeta" novalidate>
+    <h2 class="tit" style="font-size:20px;margin-bottom:12px">${s ? 'Editar servicio' : 'Nuevo servicio'}</h2>
+    <div class="campo"><label for="svN">Nombre</label><input id="svN" type="text" maxlength="80" required placeholder="${porTiempo ? 'Ej: Corte de cabello, Clases de saxofón a domicilio' : 'Ej: Pasta alfredo'}" value="${s ? esc(s.nombre) : ''}"></div>
+    <div class="fila">
+      <div class="campo"><label for="svP">Precio</label><input id="svP" type="number" min="0" step="0.01" required value="${s ? s.precio : ''}"></div>
+      ${porTiempo
+        ? `<div class="campo"><label for="svD">Duración (min)</label><input id="svD" type="number" min="5" step="5" value="${s && s.duracion_min ? s.duracion_min : ''}"></div>`
+        : `<div class="campo"><label for="svC">Categoría</label><input id="svC" type="text" maxlength="40" placeholder="Ej: Entradas" value="${s && s.categoria ? esc(s.categoria) : ''}"></div>`}
+    </div>
+    <label>¿Dónde se da este servicio?</label>
+    <div class="identidad" style="margin-bottom:16px">
+      <label><input type="radio" name="svMod" value="domicilio" ${!s || s.modalidad === 'domicilio' ? 'checked' : ''}><b>A domicilio</b><span>Vas tú donde el cliente</span></label>
+      <label><input type="radio" name="svMod" value="establecimiento" ${s && s.modalidad === 'establecimiento' ? 'checked' : ''}><b>En tu local</b><span>El cliente viene a tu dirección</span></label>
+    </div>
+    <p class="error" id="svErr"></p>
+    <button class="btn ancho" id="svGo">Guardar</button>
+    <p style="text-align:center"><button type="button" class="enlace" id="svNo">Cancelar</button></p>
+  </form>`;
+  document.body.appendChild(v);
+  $('#svNo', v).onclick = () => v.remove();
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  $('form', v).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#svErr', v); err.textContent = '';
+    const nombre = $('#svN', v).value.trim();
+    const precio = parseFloat($('#svP', v).value);
+    if (!nombre) { err.textContent = 'Escribe el nombre.'; return; }
+    if (isNaN(precio) || precio < 0) { err.textContent = 'Revisa el precio.'; return; }
+    $('#svGo', v).disabled = true;
+    try {
+      await rpc('mi_menu_guardar', {
+        p_id: s ? s.id : null,
+        p_nombre: nombre,
+        p_precio: precio,
+        p_categoria: porTiempo ? null : ($('#svC', v).value.trim() || null),
+        p_duracion_min: porTiempo ? (parseInt($('#svD', v).value) || null) : null,
+        p_modalidad: $('input[name=svMod]:checked', v).value,
+      });
+      v.remove(); toast(s ? 'Servicio actualizado.' : 'Servicio agregado.', 'ok'); miMenu();
+    } catch (e) { err.textContent = msg(e); $('#svGo', v).disabled = false; }
+  };
+}
+
+async function borrarServicio(id) {
+  if (!confirm('¿Eliminar este servicio?')) return;
+  try { await rpc('mi_menu_borrar', { p_id: id }); toast('Servicio eliminado.', 'ok'); miMenu(); }
+  catch (e) { toast(msg(e), 'mal'); }
+}
+
+function abrirUbicacion() {
+  const v = document.createElement('div'); v.className = 'veloc';
+  v.innerHTML = `<form class="tarjeta" novalidate>
+    <h2 class="tit" style="font-size:20px;margin-bottom:12px">Tu dirección</h2>
+    <div class="campo"><label for="ubI">Dirección de tu local</label><input id="ubI" type="text" maxlength="140" value="${MENU_DATOS.ubicacion ? esc(MENU_DATOS.ubicacion) : ''}" placeholder="Ej: Vía España, PH Torre X, Panamá"></div>
+    <p class="error" id="ubErr"></p>
+    <button class="btn ancho" id="ubGo">Guardar</button>
+    <p style="text-align:center"><button type="button" class="enlace" id="ubNo">Cancelar</button></p>
+  </form>`;
+  document.body.appendChild(v);
+  $('#ubNo', v).onclick = () => v.remove();
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  $('form', v).onsubmit = async (ev) => {
+    ev.preventDefault(); $('#ubGo', v).disabled = true;
+    try { await rpc('mi_ubicacion_guardar', { p_ubicacion: $('#ubI', v).value.trim() }); v.remove(); miMenu(); }
+    catch (e) { $('#ubErr', v).textContent = msg(e); $('#ubGo', v).disabled = false; }
+  };
 }
 
 document.addEventListener('click', (e) => { document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.removeAttribute('open'); }); });

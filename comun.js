@@ -70,6 +70,8 @@ const MENSAJES = {
   rubro_invalido: 'Escoge un rubro de la lista.',
   no_auth: 'Tu sesión terminó. Vuelve a entrar.',
   sin_negocio: 'Esta cuenta no tiene un negocio asignado.',
+  precio: 'Revisa el precio.',
+  servicio: 'No encontramos ese servicio.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
