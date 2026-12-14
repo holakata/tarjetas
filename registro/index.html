@@ -20,12 +20,7 @@
 
   .chip-prueba { display: inline-flex; align-items: center; gap: 6px; background: var(--fondo-marca); color: var(--marca-2); font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px; margin-bottom: 18px; }
 
-  h1 { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -.8px; line-height: 1.12; margin-bottom: 8px; color: #0D1B36; }
-  .envolt > p.lead { color: var(--tinta-2); margin-bottom: 28px; }
-
-  .incluye { list-style: none; display: grid; gap: 8px; margin-bottom: 30px; }
-  .incluye li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--tinta); }
-  .incluye li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); }
+  h1 { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -.8px; line-height: 1.12; margin-bottom: 24px; color: #0D1B36; }
 
   .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 420px) { .dos { grid-template-columns: 1fr; } }
@@ -51,15 +46,8 @@
 function pantallaFormulario(error) {
   $('#app').innerHTML = `
     <div class="kmark"><i></i><i></i><i></i><b></b></div>
-    <span class="chip-prueba">✓ 15 días gratis · sin tarjeta</span>
-    <h1>Crea tu cuenta Kata</h1>
-    <p class="lead">Un solo panel para tu negocio, sin instalación ni diseño a medida. El negocio lo armas tú, dentro del panel, en un momento.</p>
-    <ul class="incluye">
-      <li>Agenda de citas</li>
-      <li>Menú de servicios conectado a la agenda</li>
-      <li>Tarjeta de sellos, membresía y cupones (se activan cuando quieras)</li>
-      <li>Tu color y tu logo, no uno genérico</li>
-    </ul>
+    <span class="chip-prueba">15 días gratis · sin tarjeta</span>
+    <h1>Un solo panel para tu negocio.</h1>
     <form id="f" novalidate>
       <div class="dos">
         <div class="campo"><label for="rnom">Nombre</label><input id="rnom" type="text" autocomplete="given-name" required maxlength="60"></div>
