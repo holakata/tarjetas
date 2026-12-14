@@ -137,6 +137,32 @@
   .filtros button.on { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
   .filtros button i { font-style: normal; opacity: .7; margin-left: 4px; }
   @media (max-width: 520px) { .stat b { font-size: 26px; } }
+
+  /* Armar mi negocio (primera vez dentro del panel) */
+  .armar { max-width: 480px; margin: 0 auto; padding: 44px 20px 80px; }
+  .armar .kmark { width: 34px; height: 34px; position: relative; margin-bottom: 18px; }
+  .armar .kmark i { position: absolute; width: 12px; height: 12px; border: 3px solid #0D1B36; border-radius: 4px; }
+  .armar .kmark i:nth-child(1) { top: 0; left: 0; } .armar .kmark i:nth-child(2) { top: 0; right: 0; } .armar .kmark i:nth-child(3) { bottom: 0; left: 0; }
+  .armar .kmark b { position: absolute; right: -1px; bottom: -1px; width: 15px; height: 15px; background: #FF6B57; border-radius: 50%; }
+  .armar h1 { font-family: "Plus Jakarta Sans", "Inst", sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -.6px; line-height: 1.14; margin-bottom: 6px; color: #0D1B36; }
+  .armar > p.lead { color: var(--tinta-2); margin-bottom: 24px; }
+  .paso-chip { display: inline-block; font-size: 12px; font-weight: 700; color: var(--marca-2); background: var(--fondo-marca); padding: 5px 10px; border-radius: 999px; margin-bottom: 14px; }
+  .rubros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  @media (max-width: 420px) { .rubros { grid-template-columns: 1fr; } }
+  .rubros label { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--linea); border-radius: 14px; padding: 13px 14px; cursor: pointer; font-weight: 600; font-size: 14.5px; color: var(--tinta); margin: 0; min-height: 0; }
+  .rubros label:has(input:checked) { border-color: var(--marca); background: var(--fondo-marca); }
+  .rubros input { width: 18px; min-height: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--marca-2); }
+  .colores { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .colores label { position: relative; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; margin: 0; min-height: 0; }
+  .colores input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .colores span { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0,0,0,.08); }
+  .colores label:has(input:checked) span { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--tinta); }
+  .identidad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+  @media (max-width: 420px) { .identidad { grid-template-columns: 1fr; } }
+  .identidad label { display: flex; flex-direction: column; gap: 2px; border: 1.5px solid var(--linea); border-radius: 14px; padding: 13px 14px; cursor: pointer; margin: 0; min-height: 0; }
+  .identidad label:has(input:checked) { border-color: var(--marca); background: var(--fondo-marca); }
+  .identidad b { font-size: 14.5px; } .identidad span { font-size: 12.5px; color: var(--tinta-2); font-weight: 400; }
+  .identidad input { width: 18px; min-height: 18px; height: 18px; margin: 0 0 4px; accent-color: var(--marca-2); }
 </style>
 </head>
 <body>
@@ -156,10 +182,87 @@ async function iniciar() {
   if (!data.session) return login();
   try {
     NEG = await rpc('panel_negocio');
-    if (!NEG) { if (await rpc('soy_admin')) { location.href = '../admin/'; return; } await sb.auth.signOut(); return login('Esta cuenta no tiene un negocio asignado.'); }
+    if (!NEG) {
+      if (await rpc('soy_admin')) { location.href = '../admin/'; return; }
+      // Cuenta recién creada por self-service: todavía no arma su negocio. No la sacamos, la llevamos a armarlo.
+      return pantallaMiNegocio();
+    }
     aplicarMarca(NEG.config); document.title = 'Recepción · ' + NEG.nombre;
     marco(); ir(store.get('kata-pestana') || (MODO() === 'recepcion' ? 'canjear' : 'mostrador'));
   } catch (e) { await sb.auth.signOut(); login(msg(e)); }
+}
+
+/* ---------- Paso 2: armar el negocio (self-service) ---------- */
+const RUBROS = [
+  ['salon_barberia', 'Salón o barbería'],
+  ['spa_estetica', 'Spa o estética'],
+  ['restaurante_cafe', 'Restaurante o café'],
+  ['tienda_retail', 'Tienda o retail'],
+  ['servicios_profesionales', 'Servicio profesional (tutorías, salud, clases, consultoría…)'],
+];
+const COLORES = ['#2B86C2', '#123A5E', '#1F8F55', '#9A5B00', '#A23A2F', '#7A4D9B', '#C2487E', '#E07A3F', '#5B6B2B', '#2B2B2B', '#6E7680', '#0E7C86'];
+
+function pantallaMiNegocio() {
+  document.title = 'Arma tu negocio · Kata Studio';
+  $('#app').innerHTML = `<div class="armar">
+    <div class="kmark"><i></i><i></i><i></i><b></b></div>
+    <span class="paso-chip">Último paso</span>
+    <h1>Arma tu negocio</h1>
+    <p class="lead">Esto es lo que van a ver tus clientes. Tómate un minuto, lo puedes cambiar después cuando quieras.</p>
+    <form id="fneg" novalidate>
+      <div class="campo"><label for="nnom">Nombre del negocio</label><input id="nnom" type="text" required maxlength="80" placeholder="Ej: Salón de Belleza El Sol"></div>
+      <div class="campo"><label for="neslo">Eslogan o una frase corta (opcional)</label><input id="neslo" type="text" maxlength="100" placeholder="Ej: Tu mejor versión, cerca de ti"></div>
+
+      <label>¿Cuál es tu rubro?</label>
+      <div class="rubros">
+        ${RUBROS.map(([v, t], i) => `<label><input type="radio" name="rubro" value="${v}" ${i === 0 ? 'required' : ''}><span>${esc(t)}</span></label>`).join('')}
+      </div>
+
+      <label>Color de tu marca</label>
+      <div class="colores">
+        ${COLORES.map((c, i) => `<label><input type="radio" name="color" value="${c}" ${i === 0 ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}
+      </div>
+
+      <label>¿Cómo te identificas?</label>
+      <div class="identidad">
+        <label><input type="radio" name="identidad" value="logo" checked><b>Con un logo</b><span>Tienes marca o logo propio</span></label>
+        <label><input type="radio" name="identidad" value="foto_personal"><b>Con tu foto</b><span>Ofreces un servicio personal (tutora, salud, clases...)</span></label>
+      </div>
+      <div class="campo oculto" id="cajaResena"><label for="nresena">Una breve reseña tuya (opcional)</label><textarea id="nresena" maxlength="400" placeholder="Cuéntales en 2-3 líneas tu experiencia o tu recorrido."></textarea></div>
+
+      <div class="campo"><label for="ntel">WhatsApp de contacto</label><input id="ntel" type="tel" inputmode="numeric" maxlength="8" placeholder="Ej: 61234567"></div>
+
+      <p class="nota" style="margin-bottom:14px">El logo o foto se suben después, desde el panel.</p>
+      <p class="error" id="nerr"></p>
+      <button class="btn ancho" id="ngo">Terminar y entrar a mi panel</button>
+    </form>
+  </div>`;
+  $$('input[name=identidad]').forEach((r) => (r.onchange = () => $('#cajaResena').classList.toggle('oculto', r.value !== 'foto_personal' || !r.checked)));
+  $('#fneg').onsubmit = enviarMiNegocio;
+}
+
+async function enviarMiNegocio(ev) {
+  ev.preventDefault();
+  const go = $('#ngo'); const err = $('#nerr'); err.textContent = '';
+  const nombre = $('#nnom').value.trim();
+  const rubroEl = $('input[name=rubro]:checked');
+  if (!nombre) { err.textContent = 'Escribe el nombre de tu negocio.'; return; }
+  if (!rubroEl) { err.textContent = 'Escoge tu rubro.'; return; }
+  go.disabled = true;
+  try {
+    await rpc('mi_negocio_crear', {
+      p_nombre: nombre,
+      p_eslogan: $('#neslo').value.trim(),
+      p_rubro: rubroEl.value,
+      p_color: $('input[name=color]:checked').value,
+      p_identidad: $('input[name=identidad]:checked').value,
+      p_resena: $('#nresena') ? $('#nresena').value.trim() : '',
+      p_telefono: $('#ntel').value.trim(),
+    });
+    await iniciar();
+  } catch (e) {
+    err.textContent = msg(e); go.disabled = false;
+  }
 }
 
 function login(error = '') {

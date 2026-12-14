@@ -66,6 +66,9 @@ const MENSAJES = {
   meta: 'Escoge un número de sellos entre 2 y 30.',
   premio: 'Escribe el premio.',
   vigencia: 'Escribe un número de días entre 1 y 365, o déjalo vacío.',
+  ya_tiene_negocio: 'Esta cuenta ya tiene un negocio armado.',
+  rubro_invalido: 'Escoge un rubro de la lista.',
+  no_auth: 'Tu sesión terminó. Vuelve a entrar.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
