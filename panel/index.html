@@ -364,7 +364,7 @@ function marco() {
       ${MODO() === 'recepcion' ? '<button class="tab" data-t="canjear"><span class="l">Buscar cliente</span><span class="c">Buscar</span></button><button class="tab" data-t="mostrador"><span class="l">QR para crear tarjeta</span><span class="c">QR</span></button>'
         : `<button class="tab" data-t="mostrador"><span class="l">QR del mostrador</span><span class="c">QR</span></button><button class="tab" data-t="canjear">${MODO() === 'ambos' ? '<span class="l">Buscar cliente</span><span class="c">Buscar</span>' : 'Canjear'}</button>`}
       <button class="tab" data-t="clientes">Clientes</button>
-      ${DUENO() ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button><button class="tab" data-t="agenda">Agenda</button>' : ''}
+      ${DUENO() && NEG.config.self_service ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button><button class="tab" data-t="agenda">Agenda</button>' : ''}
       <button class="tab" data-t="regalos"><span class="l">Tarjetas de regalo</span><span class="c">Regalos</span></button>
       <button class="tab" data-t="vip"><span class="l">${esc((NEG.config.vip && NEG.config.vip.nombre) || 'Club')}</span><span class="c">Club</span></button>
       ${PUEDE('programa') ? '<button class="tab" data-t="programa">Programa</button>' : ''}
