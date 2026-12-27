@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
-<meta name="kata-version" content="20261222185220">
+<meta name="kata-version" content="20261227155453">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4F0">
 <title>Acceso clientes · Kata Studio</title>
@@ -528,6 +528,7 @@ function ficha(f) {
   const meta = f.meta, V = f.vip, llenos = f.premios_listos > 0 && f.sellos === 0 ? meta : f.sellos;
   const fila = (titulo, detalle, boton, hecho) => `<div class="accion"><div><b>${titulo}</b><span>${detalle}</span></div>${hecho ? `<span class="hecho-chip">${hecho}</span>` : boton}</div>`;
   let acc = fila('Visita de hoy', `${llenos} de ${meta} sellos`, `<button class="btn" onclick="formVisita('${f.codigo}')">Sumar visita</button>`, f.hoy_sellado ? 'Ya sumada hoy' : '');
+  acc += fila('Cliente migrado', 'Pon los sellos que ya tenía acumulados con el proveedor anterior', `<button class="btn claro" onclick="formFijarSellos('${f.codigo}', ${f.sellos}, ${meta})">Ajustar sellos</button>`);
   if (V && V.miembro) {
     acc += fila(esc(V.nombre), (V.beneficios || []).filter((b) => /descuento/i.test(b)).map(esc).join(' · ') || (V.beneficios || []).map(esc).join(' · '), `<button class="btn" style="background:#23262B;color:#E3C27E" onclick="accion('${f.codigo}','vip')">Aplicar descuento</button>`, f.vip_hoy ? 'Aplicado hoy' : '');
     (V.incluidos || []).forEach((x) => (acc += fila('Incluido del mes', esc(x.item), `<button class="btn" style="background:#23262B;color:#E3C27E" onclick="accion('${f.codigo}','incluido',${esc(JSON.stringify(x.item))})">Entregar</button>`, x.usado ? 'Ya usado este mes' : '')));
@@ -583,6 +584,25 @@ async function confirmarVisita(cod) {
     $('#sumaForm').innerHTML = '';
     ficha(f);
   } catch (e) { $('#sverr').textContent = msg(e); $('#svgo').disabled = false; }
+}
+function formFijarSellos(cod, actuales, meta) {
+  $('#sumaForm').innerHTML = `<div class="renov"><b>Ajustar sellos (cliente migrado)</b>
+    <p class="nota" style="margin:4px 0 10px">Usa esto solo para poner los sellos que el cliente ya traía de su proveedor anterior. Escribe el total acumulado (si ya completó tarjetas antes, puede ser más de ${meta}; se reparte solo). Ahora tiene ${actuales} de ${meta}.</p>
+    <div class="campo"><label for="fsn">Sellos acumulados (total)</label><input id="fsn" type="number" min="0" value="${actuales}" inputmode="numeric"></div>
+    <div class="campo"><label for="fsm">Nota (opcional)</label><input id="fsm" autocomplete="off" placeholder="Ej. Migración desde su proveedor anterior"></div>
+    <p class="error" id="fserr"></p><div class="acciones"><button class="btn" id="fsgo" onclick="confirmarFijarSellos('${cod}')">Confirmar</button><button class="btn claro" onclick="$('#sumaForm').innerHTML=''">Cancelar</button></div></div>`;
+  $('#sumaForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function confirmarFijarSellos(cod) {
+  $('#fsgo').disabled = true; $('#fserr').textContent = '';
+  try {
+    const n = parseInt($('#fsn').value || '0', 10);
+    if (isNaN(n) || n < 0) { $('#fserr').textContent = 'Escribe un número válido.'; $('#fsgo').disabled = false; return; }
+    const f = await rpc('ficha_fijar_sellos', { p_codigo: cod, p_sellos: n, p_nota: $('#fsm').value || null });
+    toast('Sellos actualizados', 'ok');
+    $('#sumaForm').innerHTML = '';
+    ficha(f);
+  } catch (e) { $('#fserr').textContent = msg(e); $('#fsgo').disabled = false; }
 }
 async function accion(cod, a, item) {
   $$('.accion .btn').forEach((b) => (b.disabled = true));
