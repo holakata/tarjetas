@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
-<meta name="kata-version" content="20261228135119">
+<meta name="kata-version" content="20261228135645">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#075F7A" data-marca>
 <title>Mi tarjeta</title>
@@ -506,9 +506,10 @@ function waHrefCatalogo() {
   const elegidos = (CAT_PUB || []).filter((it) => CAT_CANT[it.id] > 0);
   const lineas = elegidos.map((it) => `${CAT_CANT[it.id]}x ${it.nombre}`);
   const total = elegidos.reduce((s, it) => s + CAT_CANT[it.id] * (it.precio || 0), 0);
+  const yo = ESTADO && ESTADO.nombre ? `Hola, soy ${ESTADO.nombre}.` : 'Hola,';
   const txt = elegidos.length
-    ? `Hola, soy ${ESTADO.nombre}. Quisiera pedir:\n${lineas.join('\n')}${total ? '\nTotal aprox: ' + dinero(total) : ''}`
-    : `Hola, soy ${ESTADO.nombre}. Quisiera ver el catálogo.`;
+    ? `${yo} Quisiera pedir:\n${lineas.join('\n')}${total ? '\nTotal aprox: ' + dinero(total) : ''}`
+    : `${yo} Quisiera ver el catálogo.`;
   return `https://wa.me/${waNegocio()}?text=${encodeURIComponent(txt)}`;
 }
 
@@ -579,7 +580,7 @@ async function pedir(tipo, en) {
 
 /* ---------- Bienvenida, registro y recuperación ---------- */
 function bienvenida() {
-  const meta = 6;
+  const meta = 6, wa = waNegocio();
   let celdas = '';
   for (let i = 1; i <= meta; i++) {
     celdas += `<div class="s${i <= 2 ? ' on' : ''}">${i <= 2 ? `<img src="${LOTO_IMG}" alt="">` : ''}</div>`;
@@ -589,6 +590,7 @@ function bienvenida() {
       <div class="f-top"><div><small>Tarjeta de cliente</small><b>Tu nombre</b></div><div class="cuenta">2<span> / ${meta}</span></div></div>
       <div class="grid">${celdas}</div></div></div></div></div>
     <div class="cuerpo bienv">
+      ${wa && NEG.tiene_catalogo ? `<button class="agendar" style="margin-bottom:14px" onclick="hojaCatalogo()"><span class="ic">${I.bolsa}</span><span><b>Catálogo</b><span>Servicios, promos y productos</span></span><span class="fl">${I.fl}</span></button>` : ''}
       <h2>Tu tarjeta de cliente frecuente</h2>
       <p>Cada compra suma un sello.</p>
       <button class="btn ancho" onclick="registro()">Crear mi tarjeta</button>
