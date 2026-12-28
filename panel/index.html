@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
-<meta name="kata-version" content="20261227160317">
+<meta name="kata-version" content="20261228132510">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4F0">
 <title>Acceso clientes · Kata Studio</title>
@@ -372,7 +372,7 @@ function login(error = '') {
 
 // Recordatorio sutil, solo para la cuenta de dueño, del pago mensual que el negocio le hace a Kata Studio.
 // Aparece desde el día 26 de cada mes; se puede cerrar con la × y no vuelve a salir hasta el mes siguiente.
-function claveTiraPago() { const h = new Date(); return 'kata-tira-pago-' + h.getFullYear() + '-' + (h.getMonth() + 1); }
+function claveTiraPago() { const h = new Date(); return 'kata-tira-pago-' + h.getFullYear() + '-' + (h.getMonth() + 1) + '-' + h.getDate(); }
 function debeTiraPago() { return DUENO() && new Date().getDate() >= 26 && store.get(claveTiraPago()) !== '1'; }
 function marco() {
   $('#app').innerHTML = `${debeTiraPago() ? `<div class="tira-pago" id="tiraPago"><div class="tira-pago-in"><span>💛 Recordatorio: este mes toca tu pago a Kata Studio. Cualquier duda, escríbenos.</span><button id="tiraPagoX" aria-label="Cerrar">×</button></div></div>` : ''}<header class="barra"><div class="barra-in"><div class="mono${NEG.config.logo ? ' con-logo' : ''}">${NEG.config.logo ? `<img src="../${esc(NEG.config.logo)}" alt="">` : esc(NEG.nombre.trim()[0])}</div>
