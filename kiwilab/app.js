@@ -10,9 +10,13 @@ const LINEAS=['Gaming','Sensoriales','Hogar','Empresas y souvenirs','Combos','Ot
 const ESTADOS=['Idea','Boceto','En validación','Piloto','A la venta','En pausa'];
 const D={piezas:[],filamentos:[],gastos:[],mercado:[],movimientos:[]},listo={};
 let aj={},ajListo=false,db=null,tab='calc',ocupado=false;
-const nueva=()=>({cliente:'min',fijo:false,cantidad:'1',base:'pieza',cama:'',clicker:false,botones:'',costoBoton:'',nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
+const nueva=()=>({cliente:'min',fijo:false,v:3,cantidad:'1',cama:'',minCama:'',clicker:false,botones:'',costoBoton:'',nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
+/* Antes los minutos eran por cama y los datos podían ser de la cama llena: se pasan a una sola pieza */
+const alDia=c=>{if(c.v===3)return{...nueva(),...c};const q=Math.round(num(c.cantidad)),n=c.base==='cama'&&q>1?Math.round(num(c.cama))||1:1,o={...nueva(),...c,v:3};delete o.base;
+  if(n>1){o.filamentos=(c.filamentos||[]).map(f=>({...f,gramos:+(num(f.gramos)/n).toFixed(2)}));const m=Math.round((num(c.horas)*60+num(c.minutos))/n);o.horas=Math.floor(m/60);o.minutos=m%60}
+  if(q>1&&String(c.minTrabajo??'').trim()!==''){o.minCama=c.minTrabajo;o.minTrabajo='0'}return o};
 let C=nueva();
-try{const s=JSON.parse(localStorage.getItem('kiwi-calc2'));if(s&&Array.isArray(s.filamentos))C={...C,...s}}catch{}
+try{const s=JSON.parse(localStorage.getItem('kiwi-calc2'));if(s&&Array.isArray(s.filamentos))C=alDia(s)}catch{}
 const guardaC=()=>{try{localStorage.setItem('kiwi-calc2',JSON.stringify(C))}catch{}};
 const fil=id=>D.filamentos.find(f=>f.id===id),porKg=f=>f&&num(f.peso)?num(f.precio)/num(f.peso)*1000:0;
 const kg=id=>porKg(fil(id));
@@ -29,25 +33,24 @@ const irA=k=>{location.hash=k;ir();scrollTo(0,0)};
 addEventListener('hashchange',ir);
 
 /* calculadora */
-const CAMPOS=['botones','costoBoton','nombre','cantidad','cama','horas','minutos','minTrabajo','horasDiseno','extras'];
+const CAMPOS=['botones','costoBoton','nombre','cantidad','cama','minCama','horas','minutos','minTrabajo','horasDiseno','extras'];
 const cuantas=(c=C)=>Math.max(1,Math.round(num(c.cantidad))),tp=()=>C.cliente+(C.fijo?'F':''),A=()=>({...SUGERIDO,...aj});
 const vacio=v=>String(v??'').trim()==='';
-/* Con una sola pieza no hay nada que preguntar de la cama */
-const cuenta=(c=C)=>{const q=cuantas(c),llena=q>1&&c.base==='cama',cama=Math.round(num(c.cama)),camas=q>1?Math.ceil(q/(cama||1)):1,
-  /* tus minutos son por cama: se multiplican por las camas y se reparten entre las piezas */
-  min=vacio(c.minTrabajo)?'':num(c.minTrabajo)*camas/q,nb=c.clicker?Math.round(num(c.botones)):0,cb=num(c.costoBoton),
-  r=calcular({...c,cantidad:q,porTanda:llena?cama||1:1,minTrabajo:min,extras:num(c.extras)+nb*cb},aj,kg);
+/* Gramos, horas y minutos son de UNA pieza. Lo que se hace una vez por cama se reparte entre las piezas. */
+const cuenta=(c=C)=>{const q=cuantas(c),cama=q>1?Math.round(num(c.cama)):0,camas=cama?Math.ceil(q/cama):0,mc=q>1?num(c.minCama):0,porPieza=num(c.minTrabajo),
+  min=vacio(c.minTrabajo)&&!mc?'':porPieza+mc*camas/q,nb=c.clicker?Math.round(num(c.botones)):0,cb=num(c.costoBoton),
+  r=calcular({...c,cantidad:q,porTanda:1,minTrabajo:min,extras:num(c.extras)+nb*cb},aj,kg);
   if(vacio(c.extras))r.sin.push('el empaque');
-  if(llena&&!cama)r.falta.push('cuántas caben en una cama');
+  if(mc&&!cama)r.falta.push('cuántas caben en una cama');
   if(c.clicker&&!nb)r.falta.push('cuántos botones tiene');if(c.clicker&&!cb)r.falta.push('costo de cada botón');
-  r.botones=nb*cb;r.camas=camas;r.sinCama=q>1&&!cama;r.minTotal=num(c.minTrabajo)*camas+num(c.horasDiseno)*60;r.horasTotal=llena?r.horas*(cama||1)*camas:r.horas*q;r.veces=llena?r.camas:q;return r};
+  r.botones=nb*cb;r.camas=camas;r.minTotal=porPieza*q+mc*camas+num(c.horasDiseno)*60;r.horasTotal=r.horas*q;return r};
 /* Clickers: con los datos de un modelo de N botones se estima el de 1 a 6. Gramos y horas crecen parejo; tu trabajo y el empaque no. */
 const tabla=()=>{const n=Math.round(num(C.botones)),r0=C.clicker&&n?cuenta():null;if(!r0||r0.falta.length)return[];
   return[...new Set([1,2,3,4,5,6,n])].sort((x,y)=>x-y).map(m=>{const k=m/n,r=cuenta({...C,botones:m,filamentos:C.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(C.horas)+num(C.minutos)/60)*k,minutos:0});
     return{n:m,min:+r.precios.min.precio.toFixed(2),may:+r.precios.may.precio.toFixed(2),costo:r.costo,horas:r.horas,ver:r.precios[tp()].precio}})};
-const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lBot').hidden=!C.clicker;$('#tMin').textContent=q>1?'Minutos por cama':'Minutos';$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
+const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lBot').hidden=!C.clicker;$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
 const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;$('#c-clicker').checked=!!C.clicker;
-  for(const k of['cliente','base'])document.querySelectorAll(`#fCalc [name=${k}]`).forEach(x=>x.checked=x.value===C[k]);
+  for(const k of['cliente'])document.querySelectorAll(`#fCalc [name=${k}]`).forEach(x=>x.checked=x.value===C[k]);
   if(C.extras||C.horasDiseno)$('#mas').open=true;pintaFils();pintaRes()};
 const opts=v=>`<option value="">Cualquiera (${usd(A().precioKilo)} el kilo)</option>`+D.filamentos.map(f=>`<option value="${esc(f.id)}"${f.id===v?' selected':''}>${esc(nomFil(f))} (quedan ${n1(f.quedan)} g)</option>`).join('')+(v&&!fil(v)?`<option value="${esc(v)}" selected>Rollo que ya no está</option>`:'');
 function pintaFils(){
@@ -77,19 +80,20 @@ function pintaRes(){
   const pon=(k,x,t='')=>{$('#v-'+k).textContent=x?cost(x):'—';if($('#q-'+k))$('#q-'+k).textContent=t};
   pon('mat',mat,mat?`${n1(r.gramos)} g × ${tasa(mat/r.gramos)} por gramo`:'');
   pon('maq',maq,maq?`${n1(r.horas)} h × ${tasa(maq/r.horas)} por hora`:'');
-  pon('man',mano,mano&&q>1?`${n1(num(C.minTrabajo))} min × ${r.camas} ${r.camas===1?'cama':'camas'}, repartido entre ${q} piezas`:'');pon('mer',mer);$('#tMer').textContent=`Merma (${a.merma}%)`;
+  const mp=num(C.minTrabajo),mc=num(C.minCama);
+  pon('man',mano,mano&&q>1?[mp?`${n1(mp)} min × ${q} piezas = ${n1(mp*q)} min`:'',mc&&r.camas?`${n1(mc)} min × ${r.camas} ${r.camas===1?'cama':'camas'} = ${n1(mc*r.camas)} min`:''].filter(Boolean).join(', más '):'');pon('mer',mer);$('#tMer').textContent=`Merma (${a.merma}%)`;
   const vt=$('#v-tarifa');if(vt!==document.activeElement)vt.value=a.tarifaHora??'';
   if(!r.gramos||!r.horas){ponRes(`<h2>¿Y cuánto cobro?</h2><p class="sub">${r.gramos?'Faltan las horas.':r.horas?'Faltan los gramos.':'Copia los gramos y las horas que dice el modelo.'} Aquí sale el costo y el precio.</p>`);return}
   const pg=pagos(P.conItbms*q),tb=tabla(),li=(t,n)=>n?`<p><span>${t}</span><b>${cost(n)}</b></p>`:'',div=1-(C.cliente==='may'?a.margenMay:a.margenMin)/100-a.comision/100;
   ponRes(`<h2>¿Y cuánto cobro?</h2>
-  <div class="fact">${li('Material',mat)}${li('Máquina',maq)}${li('Mano de obra',mano)}${li('Botones',r.botones)}${li('Empaque y extras',ex-r.botones)}${li(`Merma (${a.merma}%)`,mer)}<p class="cr"><span>Costo real${q>1?' por pieza':''}</span><b>${usd(r.costo)}</b></p></div>
+  <div class="fact">${li('Material',mat)}${li('Máquina',maq)}${li('Mano de obra',mano)}${li('Botones',r.botones)}${li('Empaque y extras',ex-r.botones)}${li(`Merma (${a.merma}%)`,mer)}<p class="cr"><span>Costo de una pieza</span><b>${usd(r.costo)}</b></p></div>
   ${P.mal?'<p class="nota ojo">El margen más la comisión pasan de 95%. Bájalos en Ajustes.</p>':`<p class="op">${usd(r.costo)} ÷ ${div.toFixed(2)}${C.fijo?` − ${a.descFijo}%`:''}<small>Para ganar ${C.cliente==='may'?a.margenMay:a.margenMin}%${a.comision?` y cubrir ${a.comision}% de comisión`:''}${C.fijo?', con descuento de cliente fijo':''}. Redondeado hacia arriba.</small></p>`}
-  <div><p class="sub">Precio de venta${q>1?' por pieza':''}</p><div class="big">${usd(P.precio)}</div>
+  <div><p class="sub">Precio de una pieza</p><div class="big">${usd(P.precio)}</div>
   ${q>1?`<p class="ped">Pedido de ${q}: ${usd(P.precio*q)}</p>`:''}
   ${pinPagos(pg)}
   <p class="sub">Ganas ${usd(P.ganancia*q)}${q>1?' en todo el pedido':''}.${a.itbms?` Con ITBMS: ${usd(P.conItbms*q)}.`:''}</p></div>
   ${tb.length?`<div class="fact pago"><p><span>Precio según los botones</span></p>${tb.map(x=>`<p><span>${x.n} ${x.n===1?'botón':'botones'}</span><b>${usd(x.ver)}</b></p>`).join('')}</div><p class="nota">Aproximado, salvo el de ${Math.round(num(C.botones))}. Confirma con los gramos y horas de cada tamaño.</p>`:''}
-  ${q>1&&!r.falta.length?`<div class="fact pago"><p><span>Camas</span><b>${r.camas}</b></p><p><span>Filamento</span><b>${n1(r.gramos*q)} g</b></p><p><span>Impresora</span><b>${n1(r.horasTotal)} h</b></p>${r.minTotal?`<p><span>Tu tiempo</span><b>${r.minTotal<60?`${n1(r.minTotal)} min`:`${n1(r.minTotal/60)} h`}</b></p>`:''}</div>${r.sinCama?'<p class="nota">Estoy contando una pieza por cama. Pon cuántas caben para que tu tiempo salga bien.</p>':''}`:''}
+  ${q>1&&!r.falta.length?`<div class="fact pago"><p><span>Todo el pedido</span></p>${r.camas?`<p><span>Camas</span><b>${r.camas}</b></p>`:''}<p><span>Filamento</span><b>${n1(r.gramos*q)} g</b></p><p><span>Impresora</span><b>${n1(r.horasTotal)} h</b></p>${r.minTotal?`<p><span>Tu tiempo</span><b>${r.minTotal<60?`${n1(r.minTotal)} min`:`${n1(r.minTotal)} min (${n1(r.minTotal/60)} h)`}</b></p>`:''}</div>`:''}
   ${r.falta.length?`<p class="nota ojo">Falta: ${r.falta.join(', ')}.</p>`:''}
   ${r.sin.length?`<p class="nota">Todavía no incluye ${r.sin.join(' ni ')}. <button type="button" data-a="mas">Agregar</button></p>`:''}
   ${!P.mal&&P.margen<a.margenPiso?`<p class="nota ojo">Ojo: este precio te deja menos del ${a.margenPiso}% que pusiste como mínimo.</p>`:''}
@@ -105,7 +109,7 @@ $('#fCalc').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
   if(k){C.filamentos[t.dataset.i][k]=t.value;if(k==='id')pintaFils()}else if(t.name==='cliente'){C.cliente=t.value;
     /* mayorista arranca en su mínimo; al volver, regresa a una */
     const m=A().cantidadMay;if(t.value==='may'&&cuantas()<2)C.cantidad=String(m);else if(t.value==='min'&&cuantas()===m)C.cantidad='1';$('#c-cantidad').value=C.cantidad}
-  else if(t.name==='base')C.base=t.value;else if(t.id==='c-fijo')C.fijo=t.checked;else if(t.id==='c-clicker')C.clicker=t.checked;else if(t.id.startsWith('c-'))C[t.id.slice(2)]=t.value;
+  else if(t.id==='c-fijo')C.fijo=t.checked;else if(t.id==='c-clicker')C.clicker=t.checked;else if(t.id.startsWith('c-'))C[t.id.slice(2)]=t.value;
   guardaC();pintaRes()});
 $('#fCalc').addEventListener('click',e=>{const q=e.target.dataset.quita;if(q!==undefined){C.filamentos.splice(q,1);guardaC();pintaFils();pintaRes()}});
 for(const[i,n]of[['#menos',-1],['#mas1',1]])$(i).onclick=()=>{C.cantidad=String(Math.max(1,cuantas()+n));$('#c-cantidad').value=C.cantidad;guardaC();pintaRes()};
@@ -118,14 +122,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.a==='mas'){if(cuenta().sin[0]==='tu trabajo')$('#c-minTrabajo').focus();else{$('#mas').open=true;$('#c-extras').focus()}}
   if(d.new)abre(d.new);
   if(d.edit)abre(d.edit,D[d.edit].find(x=>x.id===d.id));
-  if(d.calc){const p=D.piezas.find(x=>x.id===d.calc);C={...nueva(),...(p.calc?JSON.parse(JSON.stringify(p.calc)):{}),nombre:p.nombre,piezaId:p.id};guardaC();llenaCalc();irA('calc')}
+  if(d.calc){const p=D.piezas.find(x=>x.id===d.calc);C={...(p.calc?alDia(JSON.parse(JSON.stringify(p.calc))):nueva()),nombre:p.nombre,piezaId:p.id};guardaC();llenaCalc();irA('calc')}
   if(d.usar){const f=fil(d.usar);usar([{f,g:''}],'')}
   if(d.des)deshaz(d.des);
   if(d.a==='cat'){const r=cuenta(),v=D.piezas.find(p=>p.id===C.piezaId);
     abre('piezas',{...(v||{linea:'Sensoriales',estado:'Boceto'}),nombre:C.nombre||v?.nombre||'',precioMin:r.precios.min.precio.toFixed(2),precioMay:r.precios.may.precio.toFixed(2)},
       {costo:r.costo,horas:r.horas,ganancia:r.precios.min.ganancia,incompleto:r.falta.length+r.sin.length>0,botones:tabla().map(({ver,...x})=>x),calc:JSON.parse(JSON.stringify(C))})}
   if(d.a==='imp'){const l=C.filamentos.filter(f=>f.id&&num(f.gramos)&&fil(f.id)).map(f=>({f:fil(f.id),g:num(f.gramos)}));
-    if(!l.length)return toast('Elige un rollo de tu inventario para poder descontarlo');usar(l,C.nombre,cuenta().veces)}
+    if(!l.length)return toast('Elige un rollo de tu inventario para poder descontarlo');usar(l,C.nombre,cuantas())}
   if(d.a==='cop'){const r=cuenta();if(r.falta.length||!r.costo)return toast('Falta completar: '+r.falta.join(', '));
     const l={nombre:(C.nombre||'Pieza impresa en 3D')+(C.clicker?` de ${Math.round(num(C.botones))} ${Math.round(num(C.botones))===1?'botón':'botones'}`:''),min:+r.precios.min.precio.toFixed(2),may:+r.precios.may.precio.toFixed(2),costo:r.costo,horas:r.horas,q:r.q},v=K.lineas.findIndex(x=>!x.id&&x.nombre===l.nombre);
     if(v<0)K.lineas.push(l);else K.lineas[v]=l;K.cliente=C.cliente;K.fijo=C.fijo;guardaK();llenaCot();irA('cotizar')}
