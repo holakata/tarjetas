@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
-<meta name="kata-version" content="20261228132413">
+<meta name="kata-version" content="20261228135119">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#075F7A" data-marca>
 <title>Mi tarjeta</title>
@@ -198,6 +198,26 @@
   .hecho { text-align: center; padding: 20px 0 6px; }
   .hecho .circ { width: 72px; height: 72px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; margin: 0 auto 12px; animation: pop .6s cubic-bezier(.3,1.6,.5,1); }
 
+  .cat-chips { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .cat-chip { border: 1px solid var(--linea); background: #fff; color: var(--tinta-2); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .cat-chip.activo { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
+  .cat-grupo { padding: 14px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-2); }
+  #catPubLista > .cat-grupo:first-child { padding-top: 0; }
+  .cat-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linea); }
+  .cat-item:first-child, .cat-grupo + .cat-item { border-top: 0; }
+  .cat-item .info { flex: 1; min-width: 0; }
+  .cat-item .info b { display: block; font-size: 15px; }
+  .cat-item .info span { display: block; font-size: 13px; color: var(--tinta-2); }
+  .cat-item-precio { font-size: 13.5px; font-weight: 700; color: var(--tinta); }
+  .cat-foto { width: 42px; height: 42px; border-radius: 12px; background: var(--fondo-marca); display: grid; place-items: center; font-size: 19px; overflow: hidden; flex: none; }
+  .cat-foto img { width: 100%; height: 100%; object-fit: cover; }
+  .cant { display: flex; align-items: center; gap: 10px; flex: none; }
+  .cant button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--linea); background: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+  .cant b { min-width: 14px; text-align: center; font-size: 14.5px; }
+  .carrito-bar { position: sticky; bottom: 0; margin: 16px -22px -24px; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--linea); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .carrito-bar .resumen { font-size: 12.5px; color: var(--tinta-2); line-height: 1.3; }
+  .carrito-bar .resumen b { display: block; font-size: 14.5px; color: var(--tinta); }
+
   .formu { background: #fff; border-radius: 26px; padding: 24px 20px; margin: 0 16px; box-shadow: 0 2px 4px rgba(10,20,40,.08), 0 22px 40px rgba(10,20,40,.16); }
   .formu h2 { font-family: "Gloock", serif; font-weight: 400; font-size: 27px; line-height: 1.1; margin-bottom: 6px; }
   .formu > p { color: var(--tinta-2); margin-bottom: 18px; font-size: 15px; }
@@ -241,6 +261,7 @@ const I = {
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2v2M20.5 14.5v6h-6v-3"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.3 21.8l5.1-1.3A9.7 9.7 0 1 0 12 2.2zm0 17.7c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.5-.3z"/></svg>',
   fl: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  bolsa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12.5H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
 };
 
 // La version se suma como ?v= a cada imagen de icono para que el navegador
@@ -338,6 +359,7 @@ function pintar(animar = false) {
     <div class="cuerpo">
       ${animar ? `<div class="progreso momento" id="momento"><p>${frase}</p><div class="barra"><i id="bar"></i></div></div>` : ''}
       ${avisos.length ? `<div class="avisos">${avisos.join('')}</div>` : ''}
+      ${wa && NEG.tiene_catalogo ? `<button class="agendar" onclick="hojaCatalogo()"><span class="ic">${I.bolsa}</span><span><b>Catálogo</b><span>Servicios, promos y productos</span></span><span class="fl">${I.fl}</span></button>` : ''}
       ${wa ? ((NEG.config.servicios && NEG.config.servicios.length)
         ? `<button class="agendar" onclick="hojaServicios()"><span class="ic">${I.wa}</span><span><b>Agendar cita</b><span>Escríbenos por WhatsApp</span></span><span class="fl">${I.fl}</span></button>`
         : `<a class="agendar" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('Hola, soy ' + E.nombre + '. Quisiera agendar una cita.')}"><span class="ic">${I.wa}</span><span><b>Agendar cita</b><span>Escríbenos por WhatsApp</span></span><span class="fl">${I.fl}</span></a>`
@@ -438,6 +460,58 @@ function hojaServicios() {
   $$('[data-serv]').forEach((c) => (c.onchange = actualizar));
   actualizar();
 }
+let CAT_PUB = null, CAT_CANT = {}, catFiltroPub = 'todo';
+const CAT_TXT_PUB = { promocion: 'Promociones', servicio: 'Servicios', producto: 'Productos' };
+const CAT_ICO_PUB = { promocion: '🏷️', servicio: '✨', producto: '🛍️' };
+
+async function hojaCatalogo() {
+  const v = hoja('<p class="nota">Cargando…</p>');
+  try { CAT_PUB = await rpc('catalogo_publico', { p_slug: slug }); }
+  catch (e) { $('.hoja', v).innerHTML = `<div class="asa"></div><p class="error">${msg(e)}</p>${btnCerrar()}`; return; }
+  CAT_CANT = {}; catFiltroPub = 'todo';
+  pintarCatalogoPublico();
+}
+
+function pintarCatalogoPublico() {
+  const v = $('.velo .hoja'); if (!v) return;
+  const items = CAT_PUB.filter((it) => catFiltroPub === 'todo' || it.tipo === catFiltroPub);
+  let grupoAnterior = null;
+  const filas = items.length ? items.map((it) => {
+    const grupo = grupoAnterior !== it.tipo ? `<div class="cat-grupo">${CAT_TXT_PUB[it.tipo]}</div>` : '';
+    grupoAnterior = it.tipo;
+    const cant = CAT_CANT[it.id] || 0;
+    return grupo + `<div class="cat-item">
+      <div class="cat-foto">${it.foto ? `<img src="${esc(it.foto)}" alt="">` : CAT_ICO_PUB[it.tipo]}</div>
+      <div class="info"><b>${esc(it.nombre)}</b>${it.descripcion ? `<span>${esc(it.descripcion)}</span>` : ''}${it.precio != null ? `<span class="cat-item-precio">${dinero(it.precio)}</span>` : ''}</div>
+      <div class="cant"><button onclick="cambiarCantCat('${it.id}',-1)">−</button><b>${cant}</b><button onclick="cambiarCantCat('${it.id}',1)">+</button></div>
+    </div>`;
+  }).join('') : '<p class="nota">Nada en esta categoría todavía.</p>';
+  const total = CAT_PUB.reduce((s, it) => s + (CAT_CANT[it.id] || 0) * (it.precio || 0), 0);
+  const nArt = Object.values(CAT_CANT).reduce((s, n) => s + n, 0);
+  v.innerHTML = `<div class="asa"></div><h3>Catálogo</h3><p class="nota" style="margin:4px 0 14px">Elige lo que quieras y te escribimos por WhatsApp con tu pedido.</p>
+    <div class="cat-chips">${[['todo', 'Todo'], ['promocion', 'Promos'], ['servicio', 'Servicios'], ['producto', 'Productos']].map(([val, t]) => `<button class="cat-chip ${catFiltroPub === val ? 'activo' : ''}" data-fp="${val}">${t}</button>`).join('')}</div>
+    <div id="catPubLista">${filas}</div>
+    <div class="carrito-bar"><div class="resumen">${nArt ? `<b>${nArt} ${nArt === 1 ? 'artículo' : 'artículos'}${total ? ' · ' + dinero(total) : ''}</b>En tu pedido` : 'Elige para armar tu pedido'}</div>
+      <a class="btn marca" style="min-height:44px;padding:0 18px" target="_blank" rel="noopener" href="${waHrefCatalogo()}" onclick="setTimeout(cerrarHoja, 400)">Pedir por WhatsApp</a></div>`;
+  $$('[data-fp]', v).forEach((b) => (b.onclick = () => { catFiltroPub = b.dataset.fp; pintarCatalogoPublico(); }));
+}
+
+function cambiarCantCat(id, delta) {
+  const n = Math.max(0, (CAT_CANT[id] || 0) + delta);
+  if (n === 0) delete CAT_CANT[id]; else CAT_CANT[id] = n;
+  pintarCatalogoPublico();
+}
+
+function waHrefCatalogo() {
+  const elegidos = (CAT_PUB || []).filter((it) => CAT_CANT[it.id] > 0);
+  const lineas = elegidos.map((it) => `${CAT_CANT[it.id]}x ${it.nombre}`);
+  const total = elegidos.reduce((s, it) => s + CAT_CANT[it.id] * (it.precio || 0), 0);
+  const txt = elegidos.length
+    ? `Hola, soy ${ESTADO.nombre}. Quisiera pedir:\n${lineas.join('\n')}${total ? '\nTotal aprox: ' + dinero(total) : ''}`
+    : `Hola, soy ${ESTADO.nombre}. Quisiera ver el catálogo.`;
+  return `https://wa.me/${waNegocio()}?text=${encodeURIComponent(txt)}`;
+}
+
 function hojaClub() {
   const V = ESTADO.vip, ben = `<ul class="lista-b" style="margin-top:10px">${(V.beneficios || []).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`;
   const inc = (V.incluidos || []).length ? `<p style="margin-top:14px;font-weight:600">Incluido este mes</p><ul class="lista-b">${V.incluidos.map((x) => `<li>${esc(x.item)}: ${x.usado ? 'ya lo usaste' : 'disponible'}</li>`).join('')}</ul>` : '';

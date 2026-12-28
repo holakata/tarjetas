@@ -79,6 +79,8 @@ const MENSAJES = {
   sin_horario: 'Este negocio todavía no pone su horario de atención.',
   cita_ocupada: 'Esa hora ya se ocupó. Escoge otra.',
   estado_invalido: 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.',
+  tipo: 'Escoge un tipo válido.',
+  item: 'No encontramos ese elemento del catálogo.',
 };
 const msg = (e) => MENSAJES[e.code] || 'Algo no funcionó. Revisa tu conexión e intenta de nuevo.';
 
