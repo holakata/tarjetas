@@ -2,7 +2,7 @@
 <html lang="es"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src * data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="kata-version" content="20261228131603">
+<meta name="kata-version" content="20261228132413">
 <title>Panel Kiwi Lab</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-title" content="Kiwi Lab"><meta name="theme-color" content="#0B61CE">
@@ -103,7 +103,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
   </fieldset>
   <fieldset id="varias" hidden>
    <div><p style="font-weight:600;margin-bottom:5px">Las horas y los gramos del modelo son de</p><div class="seg"><label><input type="radio" name="base" value="pieza"><span>Una pieza</span></label><label><input type="radio" name="base" value="cama"><span>La cama llena</span></label></div></div>
-   <label for="c-cama">¿Cuántas caben en una cama?<small>Si no sabes, déjalo vacío. En Bambu Studio copias la pieza hasta llenar la cama y las cuentas.</small><input id="c-cama" inputmode="numeric"></label>
+   <label for="c-cama">¿Cuántas caben en una cama?<small>De aquí salen las camas y tu tiempo. En Bambu Studio copias la pieza hasta llenar la cama y las cuentas.</small><input id="c-cama" inputmode="numeric"></label>
   </fieldset>
   <fieldset><legend>¿Qué debes calcular?</legend>
    <div class="paso mat"><svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="10" rx="17" ry="5"/><ellipse cx="24" cy="38" rx="17" ry="5"/><path d="M11 14v20M37 14v20M11 20c6 4 20 4 26 0M11 27c6 4 20 4 26 0"/></svg><div><h2>Material</h2><p>Gramos que dice el modelo × costo por gramo</p></div><output id="v-mat"></output>
@@ -112,8 +112,8 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    <div class="paso maq"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 42V7h32v35M4 42h40M8 15h32M20 15v8h8v-8M24 23v5M15 37h18"/></svg><div><h2>Máquina</h2><p>Horas que dice el modelo × costo por hora (luz, desgaste y mantenimiento)</p></div><output id="v-maq"></output>
     <div class="w"><div class="g2"><label for="c-horas">Horas<input id="c-horas" inputmode="decimal"></label><label for="c-minutos">Minutos<input id="c-minutos" inputmode="numeric"></label></div><p class="q" id="q-maq"></p></div>
    </div>
-   <div class="paso man"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 13v11l7 6"/></svg><div><h2>Mano de obra</h2><p>Tu tiempo por pieza: preparar, retirar, limpiar y empacar</p></div><output id="v-man"></output>
-    <div class="w"><div class="g2"><label for="c-minTrabajo">Minutos<input id="c-minTrabajo" inputmode="decimal"></label><label for="v-tarifa">Tu hora vale ($)<input id="v-tarifa" inputmode="decimal"></label></div><p class="q" id="q-man"></p></div>
+   <div class="paso man"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 13v11l7 6"/></svg><div><h2>Mano de obra</h2><p>Tu tiempo: preparar, retirar, limpiar y empacar</p></div><output id="v-man"></output>
+    <div class="w"><div class="g2"><label for="c-minTrabajo"><span id="tMin">Minutos</span><input id="c-minTrabajo" inputmode="decimal"></label><label for="v-tarifa">Tu hora vale ($)<input id="v-tarifa" inputmode="decimal"></label></div><p class="q" id="q-man"></p></div>
    </div>
    <div class="paso mer"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 44 41H4zM24 18v11M24 34v1.5"/></svg><div><h2><span id="tMer"></span></h2><p>Para cubrir impresiones fallidas, desperdicio e imprevistos. Se agrega sola.</p></div><output id="v-mer"></output>
    </div>

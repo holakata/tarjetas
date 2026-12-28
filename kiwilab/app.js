@@ -32,10 +32,12 @@ addEventListener('hashchange',ir);
 const CAMPOS=['costoEnvio','nombre','cantidad','cama','horas','minutos','minTrabajo','horasDiseno','extras'];
 const cuantas=()=>Math.max(1,Math.round(num(C.cantidad))),tp=()=>C.cliente+(C.fijo?'F':''),A=()=>({...SUGERIDO,...aj});
 /* Con una sola pieza no hay nada que preguntar de la cama */
-const cuenta=()=>{const q=cuantas(),llena=q>1&&C.base==='cama',cama=Math.round(num(C.cama)),r=calcular({...C,cantidad:q,porTanda:llena?cama||1:1},aj,kg);
+const cuenta=()=>{const q=cuantas(),llena=q>1&&C.base==='cama',cama=Math.round(num(C.cama)),camas=q>1?Math.ceil(q/(cama||1)):1,
+  /* tus minutos son por cama: se multiplican por las camas y se reparten entre las piezas */
+  min=String(C.minTrabajo??'').trim()===''?'':num(C.minTrabajo)*camas/q,r=calcular({...C,cantidad:q,porTanda:llena?cama||1:1,minTrabajo:min},aj,kg);
   if(llena&&!cama)r.falta.push('cuántas caben en una cama');
-  r.camas=q>1&&cama?Math.ceil(q/cama):0;r.horasTotal=llena?r.horas*cama*r.camas:r.horas*q;r.veces=llena?r.camas:q;r.envio=C.envio?num(C.costoEnvio):0;return r};
-const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lEnvio').hidden=!C.envio;$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
+  r.camas=camas;r.sinCama=q>1&&!cama;r.minTotal=num(C.minTrabajo)*camas+num(C.horasDiseno)*60;r.horasTotal=llena?r.horas*(cama||1)*camas:r.horas*q;r.veces=llena?r.camas:q;r.envio=C.envio?num(C.costoEnvio):0;return r};
+const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lEnvio').hidden=!C.envio;$('#tMin').textContent=q>1?'Minutos por cama':'Minutos';$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
 const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;
   for(const k of['cliente','base','envio'])document.querySelectorAll(`[name=${k}]`).forEach(x=>x.checked=x.value===C[k]);
   if(C.extras||C.horasDiseno)$('#mas').open=true;pintaFils();pintaRes()};
@@ -66,7 +68,7 @@ function pintaRes(){
   const pon=(k,x,t='')=>{$('#v-'+k).textContent=x?cost(x):'—';if($('#q-'+k))$('#q-'+k).textContent=t};
   pon('mat',mat,mat?`${n1(r.gramos)} g × ${tasa(mat/r.gramos)} por gramo`:'');
   pon('maq',maq,maq?`${n1(r.horas)} h × ${tasa(maq/r.horas)} por hora`:'');
-  pon('man',mano);pon('ent',r.envio);pon('mer',mer);$('#tMer').textContent=`Merma (${a.merma}%)`;
+  pon('man',mano,mano&&q>1?`${n1(num(C.minTrabajo))} min × ${r.camas} ${r.camas===1?'cama':'camas'}, repartido entre ${q} piezas`:'');pon('ent',r.envio);pon('mer',mer);$('#tMer').textContent=`Merma (${a.merma}%)`;
   const vt=$('#v-tarifa');if(vt!==document.activeElement)vt.value=a.tarifaHora??'';
   if(!r.gramos||!r.horas){ponRes(`<h2>¿Y cuánto cobro?</h2><p class="sub">${r.gramos?'Faltan las horas.':r.horas?'Faltan los gramos.':'Copia los gramos y las horas que dice el modelo.'} Aquí sale el costo y el precio.</p>`);return}
   const pg=pagos(r),li=(t,n)=>n?`<p><span>${t}</span><b>${cost(n)}</b></p>`:'',div=1-(C.cliente==='may'?a.margenMay:a.margenMin)/100-a.comision/100;
@@ -77,7 +79,8 @@ function pintaRes(){
   ${q>1?`<p class="ped">Pedido de ${q}: ${usd(P.precio*q)}</p>`:''}
   ${r.envio?`<p class="ped">Con entrega: ${usd(P.precio*q+r.envio)}</p>`:''}
   ${pg.abono&&pg.resto?`<div class="fact pago"><p><span>Para empezar (${a.abono}%)</span><b>${usd(pg.abono)}</b></p><p><span>Al entregar</span><b>${usd(pg.resto)}</b></p></div>`:''}
-  <p class="sub">Ganas ${usd(P.ganancia*q)}${q>1?' en todo el pedido':''}.${a.itbms?` Con ITBMS: ${usd(P.conItbms*q)}.`:''}${q>1&&r.horasTotal?` ${r.camas?`${r.camas===1?'Cabe en 1 cama':`Son ${r.camas} camas`}, unas`:'Son unas'} ${n1(r.horasTotal)} h de impresora.`:''}</p></div>
+  <p class="sub">Ganas ${usd(P.ganancia*q)}${q>1?' en todo el pedido':''}.${a.itbms?` Con ITBMS: ${usd(P.conItbms*q)}.`:''}</p></div>
+  ${q>1&&!r.falta.length?`<div class="fact pago"><p><span>Camas</span><b>${r.camas}</b></p><p><span>Filamento</span><b>${n1(r.gramos*q)} g</b></p><p><span>Impresora</span><b>${n1(r.horasTotal)} h</b></p>${r.minTotal?`<p><span>Tu tiempo</span><b>${r.minTotal<60?`${n1(r.minTotal)} min`:`${n1(r.minTotal/60)} h`}</b></p>`:''}</div>${r.sinCama?'<p class="nota">Estoy contando una pieza por cama. Pon cuántas caben para que tu tiempo salga bien.</p>':''}`:''}
   ${r.falta.length?`<p class="nota ojo">Falta: ${r.falta.join(', ')}.</p>`:''}
   ${r.sin.length?`<p class="nota">Todavía no incluye ${r.sin.join(' ni ')}. <button type="button" data-a="mas">Agregar</button></p>`:''}
   ${!P.mal&&P.margen<a.margenPiso?`<p class="nota ojo">Ojo: este precio te deja menos del ${a.margenPiso}% que pusiste como mínimo.</p>`:''}
