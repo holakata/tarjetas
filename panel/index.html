@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
-<meta name="kata-version" content="20261228132510">
+<meta name="kata-version" content="20261228135031">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4F0">
 <title>Acceso clientes · Kata Studio</title>
@@ -182,6 +182,31 @@
   .svc-mod.dom { background: #E3F2EA; color: var(--ok); }
   .veloc { position: fixed; inset: 0; background: rgba(23,32,43,.55); z-index: 60; display: grid; place-items: center; padding: 20px; overflow-y: auto; }
   .veloc .tarjeta { max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto; }
+
+  /* Catálogo */
+  .cat-chips { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .cat-chips button, .cat-chip { border: 1px solid var(--linea); background: #fff; color: var(--tinta-2); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .cat-chips button.activo, .cat-chip.activo { background: var(--marca-2); border-color: var(--marca-2); color: #fff; }
+  .cat-lista { list-style: none; }
+  .cat-lista li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linea); }
+  .cat-lista li:first-child { border-top: 0; }
+  .cat-lista .cat-grupo { border-top: 0; padding: 18px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-2); }
+  .cat-lista li.cat-grupo:first-child { padding-top: 0; }
+  .cat-lista .info { flex: 1; min-width: 0; }
+  .cat-lista .info b { display: block; font-size: 15.5px; }
+  .cat-lista .info span { display: block; font-size: 13px; color: var(--tinta-2); }
+  .cat-foto { width: 42px; height: 42px; border-radius: 12px; background: var(--fondo-marca); display: grid; place-items: center; font-size: 19px; overflow: hidden; flex: none; }
+  .cat-foto img { width: 100%; height: 100%; object-fit: cover; }
+  .cat-tipo { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .cat-tipo.promocion { background: #FDF0DC; color: #9A5B00; }
+  .cat-tipo.servicio { background: #E3F2EA; color: var(--ok); }
+  .cat-tipo.producto { background: #E3ECFB; color: #2C5DB5; }
+  .cat-precio { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .foto-subir { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .foto-subir .prev { width: 56px; height: 56px; border-radius: 14px; background: var(--fondo-marca); display: grid; place-items: center; font-size: 22px; overflow: hidden; flex: none; }
+  .foto-subir .prev img { width: 100%; height: 100%; object-fit: cover; }
+  .check-precio { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--tinta-2); margin-bottom: 16px; cursor: pointer; }
+  .check-precio input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--marca-2); }
 
   /* Mi agenda */
   .ag-bloque { background: var(--blanco); border-radius: var(--radio); padding: 22px; box-shadow: var(--sombra); margin-bottom: 18px; }
@@ -384,6 +409,7 @@ function marco() {
       ${DUENO() && NEG.config.self_service ? '<button class="tab" data-t="menu"><span class="l">Mi menú</span><span class="c">Menú</span></button><button class="tab" data-t="agenda">Agenda</button>' : ''}
       <button class="tab" data-t="regalos"><span class="l">Tarjetas de regalo</span><span class="c">Regalos</span></button>
       <button class="tab" data-t="vip"><span class="l">${esc((NEG.config.vip && NEG.config.vip.nombre) || 'Club')}</span><span class="c">Club</span></button>
+      ${DUENO() ? '<button class="tab" data-t="catalogo">Catálogo</button>' : ''}
       ${PUEDE('programa') ? '<button class="tab" data-t="programa">Programa</button>' : ''}
       ${PUEDE('resumen') ? '<button class="tab" data-t="dueno">Resumen</button>' : ''}
     </nav></header><main class="cont" id="cont"></main>`;
@@ -419,7 +445,7 @@ async function ir(t) {
   $$('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   clearTimeout(tTimer); clearInterval(cTimer); await detenerLector();
   document.body.classList.remove('full');
-  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno, menu: miMenu, agenda: miAgenda })[t]();
+  ({ mostrador, canjear, clientes, regalos, vip, programa, dueno, menu: miMenu, agenda: miAgenda, catalogo: miCatalogo })[t]();
 }
 
 const MODO = () => (NEG && NEG.config.modo) || 'cliente';
@@ -1058,6 +1084,127 @@ function abrirUbicacion() {
     try { await rpc('mi_ubicacion_guardar', { p_ubicacion: $('#ubI', v).value.trim() }); v.remove(); miMenu(); }
     catch (e) { $('#ubErr', v).textContent = msg(e); $('#ubGo', v).disabled = false; }
   };
+}
+
+/* ---------- Catálogo (promos, servicios y productos) ---------- */
+let CATALOGO_DATOS = null, catFiltro = 'todo';
+const TIPO_TXT = { promocion: 'Promoción', servicio: 'Servicio', producto: 'Producto' };
+const TIPO_GRUPO = { promocion: 'Promociones', servicio: 'Servicios', producto: 'Productos' };
+const TIPO_ICONO = { promocion: '🏷️', servicio: '✨', producto: '🛍️' };
+
+async function miCatalogo() {
+  $('#cont').innerHTML = '<p class="cargando">Cargando…</p>';
+  try { CATALOGO_DATOS = await rpc('catalogo_listar'); } catch (e) { $('#cont').innerHTML = `<div class="tarjeta"><p class="error">${msg(e)}</p></div>`; return; }
+  pintarCatalogo();
+}
+
+function pintarCatalogo() {
+  const items = (CATALOGO_DATOS || []).filter((it) => catFiltro === 'todo' || it.tipo === catFiltro);
+  let grupoAnterior = null;
+  const filas = items.length ? items.map((it) => {
+    const grupo = grupoAnterior !== it.tipo ? `<li class="cat-grupo">${TIPO_GRUPO[it.tipo]}</li>` : '';
+    grupoAnterior = it.tipo;
+    return grupo + `<li>
+      <div class="cat-foto">${it.foto ? `<img src="${esc(it.foto)}" alt="">` : TIPO_ICONO[it.tipo]}</div>
+      <div class="info"><b>${esc(it.nombre)}</b><span>${esc(it.descripcion || '')}${!it.activo ? ' · Oculto' : ''}</span></div>
+      <span class="cat-tipo ${it.tipo}">${TIPO_TXT[it.tipo]}</span>
+      <span class="cat-precio">${it.precio != null ? dinero(it.precio) : '—'}</span>
+      <details class="menu"><summary aria-label="Más opciones">⋯</summary><div class="menu-op">
+        <button onclick='abrirCatalogoItem(${JSON.stringify(it).replace(/'/g, "&#39;")})'>Editar</button>
+        <button onclick="toggleCatalogoItem('${it.id}', ${!it.activo})">${it.activo ? 'Desactivar' : 'Activar'}</button>
+        <button class="peligro" onclick="borrarCatalogoItem('${it.id}')">Eliminar</button>
+      </div></details>
+    </li>`;
+  }).join('') : '<li class="vacio">Todavía no agregas nada. Empieza con tu primera promoción, servicio o producto.</li>';
+
+  $('#cont').innerHTML = `
+    <h2 class="tit">Catálogo</h2>
+    <p class="sub">Tus promociones, servicios y productos. Esto es lo que ven tus clientes en su tarjeta — ellos escogen y les llega el WhatsApp con el pedido armado.</p>
+    <div class="cat-chips">
+      ${[['todo', 'Todo'], ['promocion', 'Promos'], ['servicio', 'Servicios'], ['producto', 'Productos']].map(([v, t]) => `<button class="cat-chip ${catFiltro === v ? 'activo' : ''}" data-f="${v}">${t}</button>`).join('')}
+    </div>
+    <div class="tarjeta"><ul class="cat-lista">${filas}</ul></div>
+    <button class="btn ancho" style="margin-top:16px" onclick="abrirCatalogoItem()">+ Agregar al catálogo</button>
+  `;
+  $$('[data-f]').forEach((b) => (b.onclick = () => { catFiltro = b.dataset.f; pintarCatalogo(); }));
+}
+
+function abrirCatalogoItem(it = null) {
+  const v = document.createElement('div'); v.className = 'veloc';
+  v.innerHTML = `<form class="tarjeta" novalidate>
+    <h2 class="tit" style="font-size:20px;margin-bottom:12px">${it ? 'Editar' : 'Agregar al catálogo'}</h2>
+    <label>Tipo</label>
+    <div class="identidad" style="margin-bottom:16px;grid-template-columns:1fr 1fr 1fr">
+      <label><input type="radio" name="catT" value="promocion" ${it && it.tipo === 'promocion' ? 'checked' : ''}><b>Promoción</b><span>Oferta por tiempo limitado</span></label>
+      <label><input type="radio" name="catT" value="servicio" ${!it || it.tipo === 'servicio' ? 'checked' : ''}><b>Servicio</b><span>Algo que haces</span></label>
+      <label><input type="radio" name="catT" value="producto" ${it && it.tipo === 'producto' ? 'checked' : ''}><b>Producto</b><span>Algo que vendes</span></label>
+    </div>
+    <div class="campo"><label for="ctN">Nombre</label><input id="ctN" type="text" maxlength="80" required value="${it ? esc(it.nombre) : ''}"></div>
+    <div class="campo"><label for="ctD">Descripción (opcional)</label><textarea id="ctD" maxlength="300" rows="2">${it && it.descripcion ? esc(it.descripcion) : ''}</textarea></div>
+    <div class="campo"><label for="ctP">Precio</label><input id="ctP" type="number" min="0" step="0.01" ${it && it.precio == null ? 'disabled' : ''} value="${it && it.precio != null ? it.precio : ''}"></div>
+    <label class="check-precio"><input type="checkbox" id="ctSinP" ${it && it.precio == null ? 'checked' : ''}> Sin precio fijo (ej. una promoción que varía)</label>
+    <label>Foto (opcional)</label>
+    <div class="foto-subir"><div class="prev" id="ctPrev">${it && it.foto ? `<img src="${esc(it.foto)}">` : '📷'}</div><input id="ctF" type="file" accept="image/png,image/jpeg,image/webp" style="display:none"><button type="button" class="enlace" id="ctFbtn">${it && it.foto ? 'Cambiar foto' : 'Elegir foto'}</button></div>
+    <p class="error" id="ctErr"></p>
+    <button class="btn ancho" id="ctGo">${it ? 'Guardar cambios' : 'Guardar'}</button>
+    <p style="text-align:center"><button type="button" class="enlace" id="ctNo">Cancelar</button></p>
+  </form>`;
+  document.body.appendChild(v);
+  $('#ctNo', v).onclick = () => v.remove();
+  v.onclick = (e) => { if (e.target === v) v.remove(); };
+  $('#ctFbtn', v).onclick = () => $('#ctF', v).click();
+  $('#ctF', v).onchange = () => {
+    const f = $('#ctF', v).files[0]; if (!f) return;
+    $('#ctPrev', v).innerHTML = `<img src="${URL.createObjectURL(f)}">`;
+  };
+  $('#ctSinP', v).onchange = () => {
+    const sin = $('#ctSinP', v).checked;
+    $('#ctP', v).disabled = sin; if (sin) $('#ctP', v).value = '';
+  };
+  $('form', v).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('#ctErr', v); err.textContent = '';
+    const nombre = $('#ctN', v).value.trim();
+    const sinPrecio = $('#ctSinP', v).checked;
+    const precio = sinPrecio ? null : parseFloat($('#ctP', v).value);
+    if (!nombre) { err.textContent = 'Escribe el nombre.'; return; }
+    if (!sinPrecio && (isNaN(precio) || precio < 0)) { err.textContent = 'Revisa el precio, o marca "sin precio fijo".'; return; }
+    const f = $('#ctF', v).files[0];
+    if (f && f.size > 3 * 1024 * 1024) { err.textContent = 'La imagen pesa más de 3 MB. Usa una más liviana.'; return; }
+    $('#ctGo', v).disabled = true;
+    try {
+      let foto = null;
+      if (f) {
+        const NEG2 = await rpc('panel_negocio');
+        const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        const ruta = `${NEG2.slug}/${(it ? it.id : crypto.randomUUID())}-${Date.now()}.${ext}`;
+        const { error: upErr } = await sb.storage.from('catalogo').upload(ruta, f, { upsert: true, cacheControl: '3600' });
+        if (upErr) throw upErr;
+        const { data: pub } = sb.storage.from('catalogo').getPublicUrl(ruta);
+        foto = pub.publicUrl;
+      }
+      await rpc('catalogo_guardar', {
+        p_id: it ? it.id : null,
+        p_tipo: $('input[name=catT]:checked', v).value,
+        p_nombre: nombre,
+        p_descripcion: $('#ctD', v).value.trim() || null,
+        p_precio: precio,
+        p_foto: foto,
+      });
+      v.remove(); toast(it ? 'Catálogo actualizado.' : 'Agregado al catálogo.', 'ok'); miCatalogo();
+    } catch (e) { err.textContent = msg(e); $('#ctGo', v).disabled = false; }
+  };
+}
+
+async function toggleCatalogoItem(id, activo) {
+  try { await rpc('catalogo_activar', { p_id: id, p_activo: activo }); toast(activo ? 'Activado.' : 'Desactivado.', 'ok'); miCatalogo(); }
+  catch (e) { toast(msg(e), 'mal'); }
+}
+
+async function borrarCatalogoItem(id) {
+  if (!confirm('¿Eliminar este elemento del catálogo?')) return;
+  try { await rpc('catalogo_borrar', { p_id: id }); toast('Eliminado.', 'ok'); miCatalogo(); }
+  catch (e) { toast(msg(e), 'mal'); }
 }
 
 /* ---------- Mi agenda: horario y colaboradores (lado del negocio) ---------- */
