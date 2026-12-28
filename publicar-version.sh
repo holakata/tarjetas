@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 v=$(date -u +%Y%m%d%H%M%S)
-for f in panel/index.html regalo/index.html t/index.html; do
+for f in panel/index.html kiwilab/index.html regalo/index.html t/index.html; do
   sed -i "s|<meta name=\"kata-version\" content=\"[^\"]*\">|<meta name=\"kata-version\" content=\"$v\">|" "$f"
 done
 printf '{"v":"%s"}\n' "$v" > version.json
