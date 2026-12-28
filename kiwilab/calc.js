@@ -34,7 +34,6 @@ function calcular(c,aj,precioKg){
   /* no frenan el precio, pero se avisa que no están: un 0 escrito cuenta como respuesta */
   const vacio=v=>String(v??'').trim()==='',sin=[];
   if(vacio(c.minTrabajo)&&vacio(c.horasDiseno))sin.push('tu trabajo');
-  if(vacio(c.extras))sin.push('el empaque');
   const sub=material+luz+maquina+mant+mano+extras,merma=sub*a.merma/100,costo=sub+merma;
   const paso=a.redondeo||0.01;
   const precio=(tipo,fijo)=>{

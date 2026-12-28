@@ -2,7 +2,7 @@
 <html lang="es"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src * data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="kata-version" content="20261228135645">
+<meta name="kata-version" content="20261228153348">
 <title>Panel Kiwi Lab</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-title" content="Kiwi Lab"><meta name="theme-color" content="#0B61CE">
@@ -36,7 +36,7 @@ input[type=color]{padding:4px;height:46px}textarea{min-height:80px}
 a{color:var(--link)}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:end}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:end}
 /* calculadora */
-#calc{padding:0}#calc>.in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:0;max-width:none;padding:0}
+.doble{padding:0!important}.doble>.in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:0;max-width:none;padding:0}
 .form{padding:28px max(16px,3vw) 56px max(16px,calc((100vw - 1240px)/2));display:grid;gap:26px;align-content:start}
 .form fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}.form legend{font-size:20px;font-weight:700;padding:0;margin-bottom:10px}
 .fil{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 44px;gap:10px;align-items:end}.fil.uno{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
@@ -57,6 +57,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .fact{background:#fff;color:var(--deep);border-radius:20px;padding:16px 18px;font-size:17px}.fact p{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-weight:600}.fact b,output{font-variant-numeric:tabular-nums}
 .fact .cr{border-top:3px dashed #9dbbe6;margin-top:10px;padding-top:12px;font-size:22px;font-weight:800;align-items:center}.fact .cr b{background:var(--sun);border-radius:12px;padding:2px 14px;font-size:26px}
 .pago{margin:12px 0;padding:10px 18px}.pago b{font-size:20px}
+.lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:2px solid var(--line)}.lin select{width:auto;min-height:44px;display:inline-block;margin:4px 0 0 8px}.mini{display:flex;gap:6px;align-items:center}.mini button{width:44px;padding:0;font-size:20px}.mini>b{min-width:28px;text-align:center;font-size:20px}
 .op{font-size:22px;font-weight:700}.op small{display:block;font-size:15px;font-weight:600}
 .paso{--c:var(--green);display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px 14px;align-items:center;border:2px solid var(--c);border-radius:22px;padding:14px;background:color-mix(in srgb,var(--c) 12%,var(--bg))}
 .paso.maq{--c:var(--sky)}.paso.man{--c:var(--orange)}.paso.mer{--c:var(--sun)}.paso.ent{--c:#8fb8ef}
@@ -85,7 +86,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 dialog{border:0;border-radius:22px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:92dvh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0b2447b0}
 dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}.err{color:var(--bad);font-weight:600}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--deep);color:#fff;border:2px solid var(--sky);border-radius:14px;padding:10px 18px;font-weight:600;z-index:9;max-width:calc(100vw - 32px)}
-@media(max-width:900px){#calc>.in{grid-template-columns:minmax(0,1fr)}.form{padding-bottom:28px}.res>div{position:static}}
+@media(max-width:900px){.doble>.in{grid-template-columns:minmax(0,1fr)}.form{padding-bottom:28px}.res>div{position:static}}
 @media(max-width:600px){header .in{display:grid;grid-template-columns:1fr auto;gap:0}header img{width:118px}nav{grid-row:2;grid-column:1/-1;justify-self:stretch;margin-inline:-16px;padding-inline:16px}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -93,7 +94,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
 <div class="stripe"></div>
 <div id="aviso" role="status" hidden><div class="in"></div></div>
 <main>
-<section id="calc"><div class="in">
+<section id="calc" class="doble"><div class="in">
  <form class="form" id="fCalc" autocomplete="off">
   <div><h1>¿Cuánto cobro?</h1></div>
   <fieldset><legend>¿Qué te piden?</legend>
@@ -101,9 +102,9 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    <div class="cant"><label for="c-cantidad">¿Cuántas piezas?</label><button type="button" class="b2" id="menos" aria-label="Una menos">−</button><input id="c-cantidad" inputmode="numeric"><button type="button" class="b2" id="mas1" aria-label="Una más">+</button></div>
    <label class="chk" for="c-fijo"><input id="c-fijo" type="checkbox"><span id="tFijo"></span></label>
   </fieldset>
-  <fieldset id="varias" hidden>
+  <fieldset id="varias" hidden><legend>¿Cuántas caben en una cama?</legend>
    <div><p style="font-weight:600;margin-bottom:5px">Las horas y los gramos del modelo son de</p><div class="seg"><label><input type="radio" name="base" value="pieza"><span>Una pieza</span></label><label><input type="radio" name="base" value="cama"><span>La cama llena</span></label></div></div>
-   <label for="c-cama">¿Cuántas caben en una cama?<small>De aquí salen las camas y tu tiempo. En Bambu Studio copias la pieza hasta llenar la cama y las cuentas.</small><input id="c-cama" inputmode="numeric"></label>
+   <label for="c-cama">Piezas por cama<small>Si son grandes y solo cabe una, pon 1. De aquí salen las camas y tu tiempo. En Bambu Studio copias la pieza hasta llenar la cama y las cuentas.</small><input id="c-cama" inputmode="numeric"></label>
   </fieldset>
   <fieldset><legend>¿Qué debes calcular?</legend>
    <div class="paso mat"><svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="10" rx="17" ry="5"/><ellipse cx="24" cy="38" rx="17" ry="5"/><path d="M11 14v20M37 14v20M11 20c6 4 20 4 26 0M11 27c6 4 20 4 26 0"/></svg><div><h2>Material</h2><p>Gramos que dice el modelo × costo por gramo</p></div><output id="v-mat"></output>
@@ -117,10 +118,10 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    </div>
    <div class="paso mer"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 44 41H4zM24 18v11M24 34v1.5"/></svg><div><h2><span id="tMer"></span></h2><p>Para cubrir impresiones fallidas, desperdicio e imprevistos. Se agrega sola.</p></div><output id="v-mer"></output>
    </div>
-   <div class="paso ent"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M3 12h25v22H3zM28 20h9l8 8v6H28z"/><circle cx="13" cy="36" r="4"/><circle cx="36" cy="36" r="4"/></svg><div><h2>Entrega</h2><p>Se cobra aparte: no lleva ganancia ni cambia el precio de la pieza.</p></div><output id="v-ent"></output>
-    <div class="w"><div class="seg"><label><input type="radio" name="envio" value=""><span>La recogen</span></label><label><input type="radio" name="envio" value="si"><span>Se envía</span></label></div>
-    <label for="c-costoEnvio" id="lEnvio" style="margin-top:12px" hidden>Costo del envío ($)<small>De todo el pedido. Cámbialo por lo que te cobren.</small><input id="c-costoEnvio" inputmode="decimal"></label></div></div>
   </fieldset>
+  <fieldset><label class="chk" for="c-clicker"><input id="c-clicker" type="checkbox"><span>Es un clicker: se cobra según los botones</span></label>
+   <div class="g2" id="lBot" hidden><label for="c-botones">Botones de este modelo<small>Los que tiene el que copiaste</small><input id="c-botones" inputmode="numeric"></label>
+   <label for="c-costoBoton">Cada botón te cuesta ($)<small>El switch y lo que lleve</small><input id="c-costoBoton" inputmode="decimal"></label></div></fieldset>
   <details id="mas"><summary>Empaque, diseño y nombre (opcional)</summary><div class="g2">
    <label for="c-extras">Empaque y extras ($)<small>Bolsita, argolla, imán, por pieza</small><input id="c-extras" inputmode="decimal"></label>
    <label for="c-horasDiseno">Horas de diseño<small>De todo el pedido</small><input id="c-horasDiseno" inputmode="decimal"></label></div>
@@ -128,6 +129,21 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
   <div class="acc"><button type="button" class="b2" id="limpiar">Empezar otra pieza</button></div>
  </form>
  <div class="res"><div id="res" aria-live="polite"></div></div>
+</div></section>
+<section id="cotizar" class="doble" hidden><div class="in">
+ <form class="form" id="fCot" autocomplete="off">
+  <div><h1>Cotizar un pedido</h1><p class="hint" style="font-size:16px;margin-top:6px">Junta varias piezas en un combo y cobra un solo envío.</p></div>
+  <fieldset><legend>¿Qué lleva?</legend><label for="k-pieza">Agregar del catálogo<select id="k-pieza"></select></label><div id="k-lineas"></div></fieldset>
+  <fieldset><legend>¿Quién compra?</legend><div class="seg"><label><input type="radio" name="k-cliente" value="min"><span>Minorista</span></label><label><input type="radio" name="k-cliente" value="may"><span>Mayorista</span></label></div>
+   <label class="chk" for="k-fijo"><input id="k-fijo" type="checkbox"><span id="k-tFijo"></span></label>
+   <label for="k-desc">Descuento por combo (%)<small>Opcional. Te aviso si te deja muy poca ganancia.</small><input id="k-desc" inputmode="decimal"></label></fieldset>
+  <fieldset>
+   <div class="paso ent"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M3 12h25v22H3zM28 20h9l8 8v6H28z"/><circle cx="13" cy="36" r="4"/><circle cx="36" cy="36" r="4"/></svg><div><h2>Entrega</h2><p>Se cobra aparte de las piezas y no lleva ganancia.</p></div>
+    <div class="w"><div class="seg"><label><input type="radio" name="k-envio" value=""><span>La recogen</span></label><label><input type="radio" name="k-envio" value="si"><span>Se envía</span></label></div>
+    <label for="k-costoEnvio" id="k-lEnvio" style="margin-top:12px" hidden>Costo del envío ($)<small>De todo el pedido. Cámbialo por lo que te cobren.</small><input id="k-costoEnvio" inputmode="decimal"></label></div></div>
+  </fieldset>
+ </form>
+ <div class="res"><div id="k-res" aria-live="polite"></div></div>
 </div></section>
 <section id="catalogo" hidden><div class="in"><div class="head"><div><h1>Catálogo</h1><p>Ordenado por lo que más te deja por hora de impresora. Es interno: solo lo ves tú.</p></div><button data-new="piezas">Agregar pieza</button></div>
  <div class="filt"><input id="q" type="search" placeholder="Buscar pieza" aria-label="Buscar pieza"><select id="qLinea" aria-label="Línea"></select><select id="qEstado" aria-label="Estado"></select></div><div id="lPiezas"></div></div></section>
