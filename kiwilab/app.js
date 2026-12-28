@@ -8,9 +8,12 @@ const fecha=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?new Date(s+'T12:00').toLocaleDate
 const TABS=[['calc','Calculadora'],['cotizar','Cotizar'],['catalogo','Catálogo'],['filamento','Filamento'],['gastos','Gastos'],['mercado','Mercado'],['ajustes','Ajustes']];
 const LINEAS=['Gaming','Sensoriales','Hogar','Empresas y souvenirs','Combos','Otra'],LCOL={Combos:'#8fb8ef',Gaming:'#4FC3F7',Sensoriales:'#8BC34A',Hogar:'#FDD835','Empresas y souvenirs':'#FB8C00',Otra:'#cfdcee'};
 const ESTADOS=['Idea','Boceto','En validación','Piloto','A la venta','En pausa'];
-const D={piezas:[],filamentos:[],gastos:[],mercado:[],movimientos:[]},listo={};
+/* Extras que se compran por unidad. El clic se cuenta solo, con los botones del clicker. */
+const EXT0=[{id:'argolla',nombre:'Argolla',precio:''},{id:'clic',nombre:'Clic (para clickers)',precio:''},{id:'bolsita',nombre:'Bolsita',precio:''}];
+const uni=n=>n<1&&Math.abs(n*100-Math.round(n*100))>1e-6?'$'+n.toFixed(3):usd(n);
+const D={extras:EXT0,piezas:[],filamentos:[],gastos:[],mercado:[],movimientos:[]},listo={};
 let aj={},ajListo=false,db=null,tab='calc',ocupado=false;
-const nueva=()=>({cliente:'min',fijo:false,v:3,cantidad:'1',cama:'',minCama:'',clicker:false,botones:'',costoBoton:'',nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
+const nueva=()=>({cliente:'min',fijo:false,v:3,cantidad:'1',cama:'',minCama:'',clicker:false,botones:'',colores:1,yaColor:false,ex:{},nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
 /* Antes los minutos eran por cama y los datos podían ser de la cama llena: se pasan a una sola pieza */
 const alDia=c=>{if(c.v===3)return{...nueva(),...c};const q=Math.round(num(c.cantidad)),n=c.base==='cama'&&q>1?Math.round(num(c.cama))||1:1,o={...nueva(),...c,v:3};delete o.base;
   if(n>1){o.filamentos=(c.filamentos||[]).map(f=>({...f,gramos:+(num(f.gramos)/n).toFixed(2)}));const m=Math.round((num(c.horas)*60+num(c.minutos))/n);o.horas=Math.floor(m/60);o.minutos=m%60}
@@ -33,23 +36,28 @@ const irA=k=>{location.hash=k;ir();scrollTo(0,0)};
 addEventListener('hashchange',ir);
 
 /* calculadora */
-const CAMPOS=['botones','costoBoton','nombre','cantidad','cama','minCama','horas','minutos','minTrabajo','horasDiseno','extras'];
+const CAMPOS=['botones','nombre','cantidad','cama','minCama','horas','minutos','minTrabajo','horasDiseno','extras'];
 const cuantas=(c=C)=>Math.max(1,Math.round(num(c.cantidad))),tp=()=>C.cliente+(C.fijo?'F':''),A=()=>({...SUGERIDO,...aj});
 const vacio=v=>String(v??'').trim()==='';
 /* Gramos, horas y minutos son de UNA pieza. Lo que se hace una vez por cama se reparte entre las piezas. */
 const cuenta=(c=C)=>{const q=cuantas(c),cama=q>1?Math.round(num(c.cama)):0,camas=cama?Math.ceil(q/cama):0,mc=q>1?num(c.minCama):0,porPieza=num(c.minTrabajo),
-  min=vacio(c.minTrabajo)&&!mc?'':porPieza+mc*camas/q,nb=c.clicker?Math.round(num(c.botones)):0,cb=num(c.costoBoton),
-  r=calcular({...c,cantidad:q,porTanda:1,minTrabajo:min,extras:num(c.extras)+nb*cb},aj,kg);
-  if(vacio(c.extras))r.sin.push('el empaque');
+  min=vacio(c.minTrabajo)&&!mc?'':porPieza+mc*camas/q,nb=c.clicker?Math.round(num(c.botones)):0,
+  usa=D.extras.map(x=>({...x,n:x.id==='clic'&&c.clicker?nb:Math.round(num(c.ex?.[x.id]))})).filter(x=>x.n>0),ext=usa.reduce((s,x)=>s+x.n*num(x.precio),0),
+  /* al cambiar de color se bota filamento y tiempo una vez por cama: con varias piezas por cama se reparte */
+  nc=Math.max(Math.round(num(c.colores))||1,c.filamentos.filter(f=>num(f.gramos)).length),pc=c.yaColor?0:(nc-1)*num(A().colorExtra)/100*(camas?camas/q:1),k=1+pc,
+  r=calcular({...c,cantidad:q,porTanda:1,minTrabajo:min,extras:num(c.extras)+ext,filamentos:c.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(c.horas)+num(c.minutos)/60)*k,minutos:0},aj,kg);
+  r.prov=r.sin.length>0;if(vacio(c.extras)&&!usa.length)r.sin.push('extras');
   if(mc&&!cama)r.falta.push('cuántas caben en una cama');
-  if(c.clicker&&!nb)r.falta.push('cuántos botones tiene');if(c.clicker&&!cb)r.falta.push('costo de cada botón');
-  r.botones=nb*cb;r.camas=camas;r.minTotal=porPieza*q+mc*camas+num(c.horasDiseno)*60;r.horasTotal=r.horas*q;return r};
+  if(c.clicker&&!nb)r.falta.push('cuántos botones tiene');
+  if(c.clicker&&!D.extras.some(x=>x.id==='clic'))r.falta.push('el extra Clic');
+  for(const x of usa)if(!num(x.precio))r.falta.push('precio de '+x.nombre.toLowerCase());
+  r.usa=usa;r.ext=ext;r.otro=num(c.extras);r.pc=pc;r.nc=nc;r.k=k;r.camas=camas;r.minTotal=porPieza*q+mc*camas+num(c.horasDiseno)*60;r.horasTotal=r.horas*q;return r};
 /* Clickers: con los datos de un modelo de N botones se estima el de 1 a 6. Gramos y horas crecen parejo; tu trabajo y el empaque no. */
 const tabla=()=>{const n=Math.round(num(C.botones)),r0=C.clicker&&n?cuenta():null;if(!r0||r0.falta.length)return[];
   return[...new Set([1,2,3,4,5,6,n])].sort((x,y)=>x-y).map(m=>{const k=m/n,r=cuenta({...C,botones:m,filamentos:C.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(C.horas)+num(C.minutos)/60)*k,minutos:0});
     return{n:m,min:+r.precios.min.precio.toFixed(2),may:+r.precios.may.precio.toFixed(2),costo:r.costo,horas:r.horas,ver:r.precios[tp()].precio}})};
 const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lBot').hidden=!C.clicker;$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
-const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;$('#c-clicker').checked=!!C.clicker;
+const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;$('#c-clicker').checked=!!C.clicker;$('#c-colores').value=C.colores||1;$('#c-yaColor').checked=!!C.yaColor;
   for(const k of['cliente'])document.querySelectorAll(`#fCalc [name=${k}]`).forEach(x=>x.checked=x.value===C[k]);
   if(C.extras||C.horasDiseno)$('#mas').open=true;pintaFils();pintaRes()};
 const opts=v=>`<option value="">Cualquiera (${usd(A().precioKilo)} el kilo)</option>`+D.filamentos.map(f=>`<option value="${esc(f.id)}"${f.id===v?' selected':''}>${esc(nomFil(f))} (quedan ${n1(f.quedan)} g)</option>`).join('')+(v&&!fil(v)?`<option value="${esc(v)}" selected>Rollo que ya no está</option>`:'');
@@ -71,29 +79,34 @@ function mercado(h,p){
 /* abono para empezar y resto al entregar: juntos dan el total exacto */
 const pagos=total=>{const t=Math.round(total*100),x=Math.ceil(t*Math.min(100,A().abono)/100);return{total:t/100,abono:x/100,resto:(t-x)/100}};
 const pinPagos=pg=>pg.abono&&pg.resto?`<div class="fact pago"><p><span>Para empezar (${A().abono}%)</span><b>${usd(pg.abono)}</b></p><p><span>Al entregar</span><b>${usd(pg.resto)}</b></p></div>`:'';
+/* extras de una pieza: cuántos lleva cada una */
+function pintaExt(){const clic=C.clicker,h=D.extras.map(x=>{const n=Math.round(num(C.ex?.[x.id])),auto=x.id==='clic'&&clic;
+  return`<div class="lin"><div><b>${esc(x.nombre)}</b><button type="button" class="tx pre" id="x-e-${esc(x.id)}" data-edit="extras" data-id="${esc(x.id)}">${num(x.precio)?`${uni(num(x.precio))} cada una`:'Poner precio'}</button></div>${auto?`<b>${Math.round(num(C.botones))} por los botones</b>`:`<div class="mini"><button type="button" class="b2" id="x-m-${esc(x.id)}" data-ex="${esc(x.id)}" data-d="-1" aria-label="Quitar ${esc(x.nombre)}"${n<1?' disabled':''}>−</button><b>${n}</b><button type="button" class="b2" id="x-p-${esc(x.id)}" data-ex="${esc(x.id)}" data-d="1" aria-label="Agregar ${esc(x.nombre)}">+</button></div>`}</div>`}).join('');
+  if(pintaExt.h===h)return;const act=document.activeElement?.id;$('#exts').innerHTML=pintaExt.h=h;if(act&&act.startsWith('x-'))document.getElementById(act)?.focus()}
 /* si no cambió nada no se redibuja: al guardar en segundo plano se perdería el toque sobre un botón */
 const ponRes=h=>{if(ponRes.h!==h)$('#res').innerHTML=ponRes.h=h};
 function pintaRes(){
-  vista();
+  vista();pintaExt();
   const r=cuenta(),a=A(),P=r.precios[tp()],q=r.q,v=Object.fromEntries(r.partes);
   const mat=v['Material'],maq=v['Luz']+v['Desgaste de la impresora']+v['Mantenimiento'],mano=v['Mano de obra'],ex=v['Empaque y extras'],mer=v['Merma'],tasa=n=>'$'+n.toFixed(3);
   const pon=(k,x,t='')=>{$('#v-'+k).textContent=x?cost(x):'—';if($('#q-'+k))$('#q-'+k).textContent=t};
   pon('mat',mat,mat?`${n1(r.gramos)} g × ${tasa(mat/r.gramos)} por gramo`:'');
   pon('maq',maq,maq?`${n1(r.horas)} h × ${tasa(maq/r.horas)} por hora`:'');
   const mp=num(C.minTrabajo),mc=num(C.minCama);
-  pon('man',mano,mano&&q>1?[mp?`${n1(mp)} min × ${q} piezas = ${n1(mp*q)} min`:'',mc&&r.camas?`${n1(mc)} min × ${r.camas} ${r.camas===1?'cama':'camas'} = ${n1(mc*r.camas)} min`:''].filter(Boolean).join(', más '):'');pon('mer',mer);$('#tMer').textContent=`Merma (${a.merma}%)`;
+  pon('man',mano,mano&&q>1?[mp?`${n1(mp)} min × ${q} piezas = ${n1(mp*q)} min`:'',mc&&r.camas?`${n1(mc)} min × ${r.camas} ${r.camas===1?'cama':'camas'} = ${n1(mc*r.camas)} min`:''].filter(Boolean).join(', más '):'');pon('ext',ex);pon('mer',mer);
+  $('#lYa').hidden=r.nc<2;$('#t-color').textContent=r.nc<2?'':C.yaColor?'Sin recargo: ya está contado.':`Sube ${n1(r.pc*100)}% el filamento y el tiempo${r.camas?', repartido entre las piezas de cada cama':''}.`;$('#tMer').textContent=`Merma (${a.merma}%)`;
   const vt=$('#v-tarifa');if(vt!==document.activeElement)vt.value=a.tarifaHora??'';
   if(!r.gramos||!r.horas){ponRes(`<h2>¿Y cuánto cobro?</h2><p class="sub">${r.gramos?'Faltan las horas.':r.horas?'Faltan los gramos.':'Copia los gramos y las horas que dice el modelo.'} Aquí sale el costo y el precio.</p>`);return}
   const pg=pagos(P.conItbms*q),tb=tabla(),li=(t,n)=>n?`<p><span>${t}</span><b>${cost(n)}</b></p>`:'',div=1-(C.cliente==='may'?a.margenMay:a.margenMin)/100-a.comision/100;
   ponRes(`<h2>¿Y cuánto cobro?</h2>
-  <div class="fact">${li('Material',mat)}${li('Máquina',maq)}${li('Mano de obra',mano)}${li('Botones',r.botones)}${li('Empaque y extras',ex-r.botones)}${li(`Merma (${a.merma}%)`,mer)}<p class="cr"><span>Costo de una pieza</span><b>${usd(r.costo)}</b></p></div>
+  <div class="fact">${li('Material',mat)}${li('Máquina',maq)}${li('Mano de obra',mano)}${li('Extras',ex)}${li(`Merma (${a.merma}%)`,mer)}<p class="cr"><span>Costo de una pieza</span><b>${usd(r.costo)}</b></p></div>
   ${P.mal?'<p class="nota ojo">El margen más la comisión pasan de 95%. Bájalos en Ajustes.</p>':`<p class="op">${usd(r.costo)} ÷ ${div.toFixed(2)}${C.fijo?` − ${a.descFijo}%`:''}<small>Para ganar ${C.cliente==='may'?a.margenMay:a.margenMin}%${a.comision?` y cubrir ${a.comision}% de comisión`:''}${C.fijo?', con descuento de cliente fijo':''}. Redondeado hacia arriba.</small></p>`}
   <div><p class="sub">Precio de una pieza</p><div class="big">${usd(P.precio)}</div>
   ${q>1?`<p class="ped">Pedido de ${q}: ${usd(P.precio*q)}</p>`:''}
   ${pinPagos(pg)}
   <p class="sub">Ganas ${usd(P.ganancia*q)}${q>1?' en todo el pedido':''}.${a.itbms?` Con ITBMS: ${usd(P.conItbms*q)}.`:''}</p></div>
   ${tb.length?`<div class="fact pago"><p><span>Precio según los botones</span></p>${tb.map(x=>`<p><span>${x.n} ${x.n===1?'botón':'botones'}</span><b>${usd(x.ver)}</b></p>`).join('')}</div><p class="nota">Aproximado, salvo el de ${Math.round(num(C.botones))}. Confirma con los gramos y horas de cada tamaño.</p>`:''}
-  ${q>1&&!r.falta.length?`<div class="fact pago"><p><span>Todo el pedido</span></p>${r.camas?`<p><span>Camas</span><b>${r.camas}</b></p>`:''}<p><span>Filamento</span><b>${n1(r.gramos*q)} g</b></p><p><span>Impresora</span><b>${n1(r.horasTotal)} h</b></p>${r.minTotal?`<p><span>Tu tiempo</span><b>${r.minTotal<60?`${n1(r.minTotal)} min`:`${n1(r.minTotal)} min (${n1(r.minTotal/60)} h)`}</b></p>`:''}</div>`:''}
+  ${q>1&&!r.falta.length?`<div class="fact pago"><p><span>Todo el pedido</span></p>${r.camas?`<p><span>Camas</span><b>${r.camas}</b></p>`:''}<p><span>Filamento</span><b>${n1(r.gramos*q)} g</b></p>${r.usa.map(x=>`<p><span>${esc(x.nombre)}</span><b>${n1(x.n*q)}</b></p>`).join('')}<p><span>Impresora</span><b>${n1(r.horasTotal)} h</b></p>${r.minTotal?`<p><span>Tu tiempo</span><b>${r.minTotal<60?`${n1(r.minTotal)} min`:`${n1(r.minTotal)} min (${n1(r.minTotal/60)} h)`}</b></p>`:''}</div>`:''}
   ${r.falta.length?`<p class="nota ojo">Falta: ${r.falta.join(', ')}.</p>`:''}
   ${r.sin.length?`<p class="nota">Todavía no incluye ${r.sin.join(' ni ')}. <button type="button" data-a="mas">Agregar</button></p>`:''}
   ${!P.mal&&P.margen<a.margenPiso?`<p class="nota ojo">Ojo: este precio te deja menos del ${a.margenPiso}% que pusiste como mínimo.</p>`:''}
@@ -109,7 +122,7 @@ $('#fCalc').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
   if(k){C.filamentos[t.dataset.i][k]=t.value;if(k==='id')pintaFils()}else if(t.name==='cliente'){C.cliente=t.value;
     /* mayorista arranca en su mínimo; al volver, regresa a una */
     const m=A().cantidadMay;if(t.value==='may'&&cuantas()<2)C.cantidad=String(m);else if(t.value==='min'&&cuantas()===m)C.cantidad='1';$('#c-cantidad').value=C.cantidad}
-  else if(t.id==='c-fijo')C.fijo=t.checked;else if(t.id==='c-clicker')C.clicker=t.checked;else if(t.id.startsWith('c-'))C[t.id.slice(2)]=t.value;
+  else if(t.id==='c-fijo')C.fijo=t.checked;else if(t.id==='c-clicker')C.clicker=t.checked;else if(t.id==='c-yaColor')C.yaColor=t.checked;else if(t.id.startsWith('c-'))C[t.id.slice(2)]=t.value;
   guardaC();pintaRes()});
 $('#fCalc').addEventListener('click',e=>{const q=e.target.dataset.quita;if(q!==undefined){C.filamentos.splice(q,1);guardaC();pintaFils();pintaRes()}});
 for(const[i,n]of[['#menos',-1],['#mas1',1]])$(i).onclick=()=>{C.cantidad=String(Math.max(1,cuantas()+n));$('#c-cantidad').value=C.cantidad;guardaC();pintaRes()};
@@ -119,7 +132,8 @@ $('#limpiar').onclick=()=>{const v=C;C=nueva();guardaC();llenaCalc();scrollTo(0,
   const t=setTimeout(fin,8000);b.onclick=()=>{C=v;guardaC();llenaCalc();fin()}};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.ir)irA(d.ir);
-  if(d.a==='mas'){if(cuenta().sin[0]==='tu trabajo')$('#c-minTrabajo').focus();else{$('#mas').open=true;$('#c-extras').focus()}}
+  if(d.a==='mas'){if(cuenta().sin[0]==='tu trabajo')$('#c-minTrabajo').focus();else{const b=$('#exts .mini button:last-child');b?.focus()}}
+  if(d.ex){C.ex={...C.ex,[d.ex]:Math.max(0,Math.round(num(C.ex?.[d.ex]))+ +d.d)};guardaC();pintaRes()}
   if(d.new)abre(d.new);
   if(d.edit)abre(d.edit,D[d.edit].find(x=>x.id===d.id));
   if(d.calc){const p=D.piezas.find(x=>x.id===d.calc);C={...(p.calc?alDia(JSON.parse(JSON.stringify(p.calc))):nueva()),nombre:p.nombre,piezaId:p.id};guardaC();llenaCalc();irA('calc')}
@@ -127,8 +141,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.des)deshaz(d.des);
   if(d.a==='cat'){const r=cuenta(),v=D.piezas.find(p=>p.id===C.piezaId);
     abre('piezas',{...(v||{linea:'Sensoriales',estado:'Boceto'}),nombre:C.nombre||v?.nombre||'',precioMin:r.precios.min.precio.toFixed(2),precioMay:r.precios.may.precio.toFixed(2)},
-      {costo:r.costo,horas:r.horas,ganancia:r.precios.min.ganancia,incompleto:r.falta.length+r.sin.length>0,botones:tabla().map(({ver,...x})=>x),calc:JSON.parse(JSON.stringify(C))})}
-  if(d.a==='imp'){const l=C.filamentos.filter(f=>f.id&&num(f.gramos)&&fil(f.id)).map(f=>({f:fil(f.id),g:num(f.gramos)}));
+      {costo:r.costo,horas:r.horas,ganancia:r.precios.min.ganancia,incompleto:r.falta.length>0||r.prov,botones:tabla().map(({ver,...x})=>x),calc:JSON.parse(JSON.stringify(C))})}
+  if(d.a==='imp'){const l=C.filamentos.filter(f=>f.id&&num(f.gramos)&&fil(f.id)).map(f=>({f:fil(f.id),g:num(f.gramos)*cuenta().k}));
     if(!l.length)return toast('Elige un rollo de tu inventario para poder descontarlo');usar(l,C.nombre,cuantas())}
   if(d.a==='cop'){const r=cuenta();if(r.falta.length||!r.costo)return toast('Falta completar: '+r.falta.join(', '));
     const l={nombre:(C.nombre||'Pieza impresa en 3D')+(C.clicker?` de ${Math.round(num(C.botones))} ${Math.round(num(C.botones))===1?'botón':'botones'}`:''),min:+r.precios.min.precio.toFixed(2),may:+r.precios.may.precio.toFixed(2),costo:r.costo,horas:r.horas,q:r.q},v=K.lineas.findIndex(x=>!x.id&&x.nombre===l.nombre);
@@ -190,6 +204,7 @@ $('#cotizar').addEventListener('click',e=>{const t=e.target.closest('button');if
 /* listas */
 const pend=k=>db===undefined?'':!listo[k]&&db!==false?'<p class="hint">Cargando…</p>':'';
 const acc=(k,x)=>`<button class="tx" data-edit="${k}" data-id="${esc(x.id)}">Editar</button>`;
+function pintaExtras(){$('#lExt').innerHTML=D.extras.map(x=>{const p=num(x.precio);return`<div class="fila"><b>${esc(x.nombre)}</b><b class="m">${p?uni(p):'Falta precio'}</b>${acc('extras',x)}</div>`}).join('')}
 function pintaPiezas(){
   const q=$('#q').value.trim().toLowerCase(),l=$('#qLinea').value,s=$('#qEstado').value;
   const xs=D.piezas.filter(p=>(!q||(p.nombre+' '+(p.descripcion||'')).toLowerCase().includes(q))&&(!l||p.linea===l)&&(!s||p.estado===s))
@@ -227,6 +242,7 @@ for(const i of['#q','#qLinea','#qEstado'])$(i).addEventListener('input',pintaPie
 
 /* formularios: [campo, etiqueta, tipo, opciones/ayuda, obligatorio] */
 const FORM={
+ extras:['extra',[['nombre','Nombre','text','',1],['precio','Precio de cada una ($)','num','Divide lo que pagaste entre las que trae el paquete']]],
  piezas:['pieza',[['nombre','Nombre','text','',1],['linea','Línea','sel',LINEAS],['estado','Estado','sel',ESTADOS],['precioMin','Precio minorista ($)','num'],['precioMay','Precio mayorista ($)','num'],['descripcion','Descripción','area','Qué es, para quién y qué se personaliza'],['foto','Foto','foto']]],
  filamentos:['rollo',[['color','Color','text','',1],['hex','Tono','color'],['tipo','Material','sel',['PLA','PETG','TPU','ABS','ASA','Otro']],['marca','Marca','text'],['precio','Costo del rollo ($)','num','Con ITBMS y envío',1],['peso','Gramos del rollo nuevo','num','Normalmente 1000',1],['quedan','Gramos que quedan','num','',1],['minimo','Avisar cuando queden (g)','num']]],
  gastos:['gasto',[['concepto','¿Qué compraste?','text','',1],['monto','Monto ($)','num','',1],['fecha','Fecha','date','',1],['categoria','Categoría','sel',['Impresora','Filamento','Repuestos y mantenimiento','Herramientas','Empaque','Mueble','Publicidad','Otro']],['pago','¿De dónde salió?','sel',['Mi bolsillo','Caja de Kiwi Lab']]]],
@@ -245,9 +261,12 @@ function abre(k,x,mas){
   const[nom,cs]=FORM[k],v=x||{...DEF[k],...(k==='gastos'?{fecha:hoy()}:{})};dg={k,id:x?.id,mas,foto:v.foto,p0:[num(v.precioMin),num(v.precioMay)],bot:mas?mas.botones:v.botones};
   const par=[],f=cs.map(c=>campo(c,v[c[0]]));
   $('#dlg').innerHTML=`<form method="dialog"><h2>${x?.id?'Editar':'Agregar'} ${nom}</h2>${mas?.incompleto?'<p class="nota ojo">A este precio le faltan datos. Se guarda como provisional.</p>':''}${f.join('')}<p class="err" role="alert" hidden></p>
-  <div class="acc"><button type="submit">Guardar</button><button type="button" class="b2" data-c="no">Cancelar</button>${x?.id?'<button type="button" class="tx" data-c="borrar">Borrar</button>':''}</div></form>`;
+  <div class="acc"><button type="submit">Guardar</button><button type="button" class="b2" data-c="no">Cancelar</button>${x?.id&&x.id!=='clic'?'<button type="button" class="tx" data-c="borrar">Borrar</button>':''}</div></form>`;
   $('#dlg').showModal();
 }
+/* los extras viven juntos en un solo registro */
+const graba=(k,id,o)=>{if(k!=='extras')return db.guardar(k,id,o);const x={id,nombre:o.nombre,precio:o.precio},i=D.extras.findIndex(e=>e.id===id),lista=i<0?[...D.extras,x]:D.extras.map((e,j)=>j===i?x:e);return db.guardar('config','extras',{lista},true)};
+const quita=(k,id)=>k!=='extras'?db.borrar(k,id):db.guardar('config','extras',{lista:D.extras.filter(e=>e.id!==id)},true);
 const err=t=>{const e=$('#dlg .err');e.textContent=t;e.hidden=!t};
 function puede(k){if(!db){toast(db===null?'Un momento, conectando con tus datos':'No hay conexión con tus datos. Cierra el panel y ábrelo otra vez');return false}
   if(k&&!listo[k]){toast('Un momento, cargando tus datos');return false}return true}
@@ -270,15 +289,15 @@ $('#dlg').addEventListener('submit',async e=>{e.preventDefault();if(ocupado||!dg
     if(dg.k==='piezas'&&dg.bot?.length){const[x,y]=[num(o.precioMin)-dg.p0[0],num(o.precioMay)-dg.p0[1]];o.botones=dg.bot.map(b=>({...b,min:Math.max(0,+(b.min+x).toFixed(2)),may:Math.max(0,+(b.may+y).toFixed(2))}))}
     const id=dg.id||crypto.randomUUID();
     if(o.calc)o.calc.piezaId=id;
-    await db.guardar(dg.k,id,dg.id?o:{...o,creado:Date.now()});
+    await graba(dg.k,id,dg.id?o:{...o,creado:Date.now()});
     if(o.calc){C.piezaId=id;C.nombre=o.nombre;guardaC();llenaCalc()}
     if(file&&dg.foto)db.quitaFoto(dg.foto).catch(()=>{});
-    $('#dlg').close();toast('Guardado');
+    $('#dlg').close();const us=dg.k==='extras'&&dg.id?D.piezas.filter(p=>p.calc&&(num(p.calc.ex?.[dg.id])||dg.id==='clic'&&p.calc.clicker)).length:0;toast(us?`Guardado. Recalcula ${us===1?'la pieza que lo usa':`las ${us} piezas que lo usan`}`:'Guardado');
   }catch(x){err(x?.foto?'No pude leer esa foto. Prueba con otra.':MSG(x));b.disabled=false;b.textContent='Guardar'}finally{ocupado=false}
 });
 $('#dlg').addEventListener('click',async e=>{const c=e.target.dataset.c;if(c==='no'&&!ocupado)$('#dlg').close();
   if(c==='borrar'){if(!e.target.dataset.ya){e.target.dataset.ya=1;e.target.textContent='¿Seguro? Toca otra vez para borrar';return}
-    if(ocupado)return;ocupado=true;try{await db.borrar(dg.k,dg.id);if(dg.foto)db.quitaFoto(dg.foto).catch(()=>{});$('#dlg').close();toast('Borrado')}catch(x){err(MSG(x))}finally{ocupado=false}}});
+    if(ocupado)return;ocupado=true;try{await quita(dg.k,dg.id);if(dg.foto)db.quitaFoto(dg.foto).catch(()=>{});$('#dlg').close();toast('Borrado')}catch(x){err(MSG(x))}finally{ocupado=false}}});
 $('#dlg').addEventListener('cancel',e=>{if(ocupado)e.preventDefault()});
 
 /* uso de filamento */
@@ -302,7 +321,7 @@ async function deshaz(id){const m=D.movimientos.find(x=>x.id===id);if(!m||ocupad
 /* ajustes */
 const AJ=[['Lo que decides tú',[['tarifaHora','Valor de tu hora ($)','Sugerido: un poco más que el salario mínimo de la industria ($2.32 a $3.13 en la capital)'],['margenMin','Ganancia minorista (%)','Quien compra pocas piezas'],['margenMay','Ganancia mayorista (%)','Quien compra por cantidad'],['cantidadMay','Mayorista desde (piezas)','Con cuántas ya es pedido grande'],['descFijo','Descuento a cliente fijo (%)','Se resta al precio que le toca'],['abono','Abono para empezar (%)','El resto se cobra al entregar'],['envio','Envío ($)','Sugerido: Uno Express, de sucursal a sucursal, hasta 7 libras']]],
  ['Lo que pagaste',[['precioImpresora','Impresora ($)','Lo que pagaste por la A1 Combo, con ITBMS'],['precioKilo','Kilo de filamento ($)','Sugerido: PLA Basic en 3DPTY, $23.99 más ITBMS']]],
- ['Avanzado',[['tarifaLuz','Luz ($ por kWh)','Divide el total de tu recibo entre los kWh'],['watts','Consumo (watts)','95 W es el promedio de la A1 con PLA, según Bambu Lab'],['extraLuz','Extra de luz (%)','Colchón por calentamiento y alzas'],['vidaHoras','Vida útil (horas)','Horas que esperas usar la impresora antes de cambiarla'],['mantenimiento','Mantenimiento (%)','Parte del precio de la impresora que apartas para repuestos'],['merma','Merma o error (%)','Impresiones fallidas y desperdicio'],['margenPiso','Ganancia mínima (%)','Te avisa si un precio baja de aquí'],['comision','Comisión de cobro (%)','Tarjeta, Yappy comercial u otro'],['itbms','ITBMS (%)','Déjalo en 0 si no lo cobras; pregúntale a tu contador'],['redondeo','Redondear hacia arriba a ($)','0.25 sube $3.10 a $3.25; muy alto se come los descuentos']]]];
+ ['Avanzado',[['tarifaLuz','Luz ($ por kWh)','Divide el total de tu recibo entre los kWh'],['watts','Consumo (watts)','95 W es el promedio de la A1 con PLA, según Bambu Lab'],['extraLuz','Extra de luz (%)','Colchón por calentamiento y alzas'],['vidaHoras','Vida útil (horas)','Horas que esperas usar la impresora antes de cambiarla'],['mantenimiento','Mantenimiento (%)','Parte del precio de la impresora que apartas para repuestos'],['colorExtra','Por cada color adicional (%)','Filamento y tiempo que se van al cambiar de color'],['merma','Merma o error (%)','Impresiones fallidas y desperdicio'],['margenPiso','Ganancia mínima (%)','Te avisa si un precio baja de aquí'],['comision','Comisión de cobro (%)','Tarjeta, Yappy comercial u otro'],['itbms','ITBMS (%)','Déjalo en 0 si no lo cobras; pregúntale a tu contador'],['redondeo','Redondear hacia arriba a ($)','0.25 sube $3.10 a $3.25; muy alto se come los descuentos']]]];
 const CLAVES=AJ.flatMap(x=>x[1].map(y=>y[0]));let sucio=false;
 function pintaAj(){if(sucio)return;
   $('#fAj').innerHTML=AJ.map(([t,cs])=>`${t==='Avanzado'?'<details id="avan"><summary>Avanzado: ya está lleno, no tienes que tocarlo</summary>':`<div><h2>${t}</h2>`}<div class="g3">${cs.map(([k,l,h])=>`<label for="a-${k}">${l}${aj[k]===undefined?(SUGERIDO[k]===undefined?'<span class="tag">falta</span>':'<span class="tag">sugerido</span>'):''}<input id="a-${k}" inputmode="decimal" value="${esc(aj[k]??SUGERIDO[k]??'')}">${h?`<small>${h}</small>`:''}</label>`).join('')}</div>
@@ -319,9 +338,10 @@ $('#fAj').addEventListener('submit',async e=>{e.preventDefault();if(!puede()||oc
   ocupado=true;try{await db.guardar('config','ajustes',o,true);aj=o;sucio=false;pintaAj();pintaRes();toast('Ajustes guardados')}catch(x){er.textContent=MSG(x);er.hidden=false}finally{ocupado=false}});
 
 /* datos */
-const pintaTodo=()=>{pintaPiezas();pintaFil();pintaGas();pintaMer();refrescaOpts();pintaAj();pintaRes();pintaCot()};
+const pintaTodo=()=>{pintaExtras();pintaPiezas();pintaFil();pintaGas();pintaMer();refrescaOpts();pintaAj();pintaRes();pintaCot()};
 function llega(xs){
   for(const k of Object.keys(D)){D[k]=xs.filter(x=>x.c===k).map(x=>({...x.d,id:x.id}));listo[k]=true}
+  D.extras=xs.find(x=>x.c==='config'&&x.id==='extras')?.d.lista||EXT0;
   aj=xs.find(x=>x.c==='config'&&x.id==='ajustes')?.d||{};ajListo=true;pintaTodo();
 }
 async function conecta(){

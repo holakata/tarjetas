@@ -2,7 +2,7 @@
 <html lang="es"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src * data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="kata-version" content="20261228180933">
+<meta name="kata-version" content="20261228210740">
 <title>Panel Kiwi Lab</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-title" content="Kiwi Lab"><meta name="theme-color" content="#0B61CE">
@@ -60,7 +60,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:2px solid var(--line)}.lin select{width:auto;min-height:44px;display:inline-block;margin:4px 0 0 8px}.mini{display:flex;gap:6px;align-items:center}.mini button{width:44px;padding:0;font-size:20px}.mini>b{min-width:28px;text-align:center;font-size:20px}
 .op{font-size:22px;font-weight:700}.op small{display:block;font-size:15px;font-weight:600}
 .paso{--c:var(--green);display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px 14px;align-items:center;border:2px solid var(--c);border-radius:22px;padding:14px;background:color-mix(in srgb,var(--c) 12%,var(--bg))}
-.paso.maq{--c:var(--sky)}.paso.man{--c:var(--orange)}.paso.mer{--c:var(--sun)}.paso.ent{--c:#8fb8ef}
+.paso.maq{--c:var(--sky)}.paso.man{--c:var(--orange)}.paso.mer{--c:var(--sun)}.paso.ent{--c:#8fb8ef}.paso.ext{--c:#d6a576}.pre{display:block;min-height:36px;padding:0;font-size:15px}#exts .lin{border-color:color-mix(in srgb,var(--c) 45%,var(--bg))}
 .paso>svg{width:56px;height:56px;padding:11px;border-radius:50%;background:var(--c);fill:none;stroke:#0b2447;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .paso h2{font-size:22px}.paso p{font-size:15px;color:var(--soft);line-height:1.25}.paso output{font-size:28px;font-weight:800}.w{grid-column:1/-1}.paso .q{font-weight:700;color:var(--ink);margin-top:8px}.paso .q:empty{display:none}
 .nota{background:#0a55b4;border-radius:14px;padding:12px 14px;font-size:15px}.nota.ojo{background:var(--sun);color:var(--deep);font-weight:600}.nota button{min-height:0;padding:0;background:none;color:inherit;text-decoration:underline}
@@ -108,7 +108,9 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
   </fieldset>
   <fieldset><legend>¿Cuánto cuesta una pieza?</legend>
    <div class="paso mat"><svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="10" rx="17" ry="5"/><ellipse cx="24" cy="38" rx="17" ry="5"/><path d="M11 14v20M37 14v20M11 20c6 4 20 4 26 0M11 27c6 4 20 4 26 0"/></svg><div><h2>Material</h2><p>Gramos de una sola pieza × costo por gramo</p></div><output id="v-mat"></output>
-    <div class="w"><div id="fils" style="display:grid;gap:12px"></div><button type="button" class="tx" id="addFil">Agregar otro color</button><p class="q" id="q-mat"></p></div>
+    <div class="w"><div id="fils" style="display:grid;gap:12px"></div><button type="button" class="tx" id="addFil">Usar otro rollo</button>
+     <label for="c-colores" style="margin-top:6px">¿Cuántos colores lleva?<select id="c-colores"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+     <label class="chk" for="c-yaColor" id="lYa" hidden><input id="c-yaColor" type="checkbox"><span>Los gramos y el tiempo ya son con esos colores</span></label><p class="hint" id="t-color"></p><p class="q" id="q-mat"></p></div>
    </div>
    <div class="paso maq"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 42V7h32v35M4 42h40M8 15h32M20 15v8h8v-8M24 23v5M15 37h18"/></svg><div><h2>Máquina</h2><p>Tiempo de una sola pieza × costo por hora (luz, desgaste y mantenimiento)</p></div><output id="v-maq"></output>
     <div class="w"><div class="g2"><label for="c-horas">Horas<input id="c-horas" inputmode="decimal"></label><label for="c-minutos">Minutos<input id="c-minutos" inputmode="numeric"></label></div><p class="q" id="q-maq"></p></div>
@@ -116,14 +118,15 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    <div class="paso man"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 13v11l7 6"/></svg><div><h2>Mano de obra</h2><p>Tu tiempo en cada pieza: quitar soportes, armar y empacar</p></div><output id="v-man"></output>
     <div class="w"><div class="g2"><label for="c-minTrabajo">Minutos por pieza<input id="c-minTrabajo" inputmode="decimal"></label><label for="v-tarifa">Tu hora vale ($)<input id="v-tarifa" inputmode="decimal"></label></div><p class="q" id="q-man"></p></div>
    </div>
+   <div class="paso ext"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="30" r="13"/><path d="M24 17V5M18 10h12"/></svg><div><h2>Extras</h2><p>Lo que lleva cada pieza. Se multiplica solo por la cantidad.</p></div><output id="v-ext"></output>
+    <div class="w"><label class="chk" for="c-clicker"><input id="c-clicker" type="checkbox"><span>Es un clicker: se cobra según los botones</span></label>
+   <label for="c-botones" id="lBot" hidden>Botones de este modelo<small>Cada botón lleva un clic</small><input id="c-botones" inputmode="numeric"></label><div id="exts"></div><button type="button" class="tx" data-new="extras">Agregar otro extra</button></div>
+   </div>
    <div class="paso mer"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 44 41H4zM24 18v11M24 34v1.5"/></svg><div><h2><span id="tMer"></span></h2><p>Para cubrir impresiones fallidas, desperdicio e imprevistos. Se agrega sola.</p></div><output id="v-mer"></output>
    </div>
   </fieldset>
-  <fieldset><label class="chk" for="c-clicker"><input id="c-clicker" type="checkbox"><span>Es un clicker: se cobra según los botones</span></label>
-   <div class="g2" id="lBot" hidden><label for="c-botones">Botones de este modelo<small>Los que tiene el que copiaste</small><input id="c-botones" inputmode="numeric"></label>
-   <label for="c-costoBoton">Cada botón te cuesta ($)<small>El switch y lo que lleve</small><input id="c-costoBoton" inputmode="decimal"></label></div></fieldset>
-  <details id="mas"><summary>Empaque, diseño y nombre (opcional)</summary><div class="g2">
-   <label for="c-extras">Empaque y extras ($)<small>Bolsita, argolla, imán, por pieza</small><input id="c-extras" inputmode="decimal"></label>
+  <details id="mas"><summary>Nombre, diseño y otro gasto (opcional)</summary><div class="g2">
+   <label for="c-extras">Otro gasto ($)<small>Por pieza</small><input id="c-extras" inputmode="decimal"></label>
    <label for="c-horasDiseno">Horas de diseño<small>De todo el pedido</small><input id="c-horasDiseno" inputmode="decimal"></label></div>
    <label for="c-nombre" style="margin-top:14px">Nombre de la pieza<small>Sale en la cotización</small><input id="c-nombre" maxlength="80"></label></details>
   <div class="acc"><button type="button" class="b2" id="limpiar">Empezar otra pieza</button></div>
@@ -145,8 +148,9 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
  </form>
  <div class="res"><div id="k-res" aria-live="polite"></div></div>
 </div></section>
-<section id="catalogo" hidden><div class="in"><div class="head"><div><h1>Catálogo</h1><p>Ordenado por lo que más te deja por hora de impresora. Es interno: solo lo ves tú.</p></div><button data-new="piezas">Agregar pieza</button></div>
- <div class="filt"><input id="q" type="search" placeholder="Buscar pieza" aria-label="Buscar pieza"><select id="qLinea" aria-label="Línea"></select><select id="qEstado" aria-label="Estado"></select></div><div id="lPiezas"></div></div></section>
+<section id="catalogo" hidden><div class="in"><div class="head"><div><h1>Catálogo</h1><p>Ordenado por lo que más te deja por hora de impresora. Es interno: solo lo ves tú.</p></div><div class="acc"><button data-new="piezas">Agregar pieza</button><button class="b2" onclick="document.getElementById('hExt').scrollIntoView()">Extras</button></div></div>
+ <div class="filt"><input id="q" type="search" placeholder="Buscar pieza" aria-label="Buscar pieza"><select id="qLinea" aria-label="Línea"></select><select id="qEstado" aria-label="Estado"></select></div><div id="lPiezas"></div>
+ <div class="head" style="margin:44px 0 6px"><div><h2 id="hExt">Extras</h2><p>Precio de cada unidad. La calculadora los multiplica por el pedido.</p></div><button data-new="extras">Agregar extra</button></div><div id="lExt"></div></div></section>
 <section id="filamento" hidden><div class="in"><div class="head"><div><h1>Filamento</h1><p>Lo que queda en cada rollo. Al registrar una impresión desde la calculadora se descuenta solo.</p></div><button data-new="filamentos">Agregar rollo</button></div><div id="lFil"></div></div></section>
 <section id="gastos" hidden><div class="in"><div class="head"><div><h1>Gastos</h1><p>Compras del taller. Marca lo que salió de tu bolsillo para no mezclarlo con tu presupuesto personal.</p></div><button data-new="gastos">Agregar gasto</button></div><div id="lGas"></div></div></section>
 <section id="mercado" hidden><div class="in"><div class="head"><div><h1>Mercado en Panamá</h1><p>Anota lo que cobran otros. Si pones precio y horas, la calculadora compara tu precio con el de ellos. Solo cuentan los confirmados.</p></div><button data-new="mercado">Agregar precio</button></div><div id="lMer"></div></div></section>
