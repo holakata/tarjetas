@@ -2,7 +2,7 @@
 <html lang="es"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src * data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="kata-version" content="20261228210740">
+<meta name="kata-version" content="20261229162128">
 <title>Panel Kiwi Lab</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-title" content="Kiwi Lab"><meta name="theme-color" content="#0B61CE">
@@ -102,6 +102,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    <div class="cant"><label for="c-cantidad">¿Cuántas piezas?</label><button type="button" class="b2" id="menos" aria-label="Una menos">−</button><input id="c-cantidad" inputmode="numeric"><button type="button" class="b2" id="mas1" aria-label="Una más">+</button></div>
    <label class="chk" for="c-fijo"><input id="c-fijo" type="checkbox"><span id="tFijo"></span></label>
   </fieldset>
+  <fieldset><legend>¿Qué tipo de pieza es?</legend><label for="c-tipo"><small>Para sugerirte un precio según lo que cobran otros</small><select id="c-tipo"></select></label></fieldset>
   <fieldset id="varias" hidden><legend>¿Cuántas caben en una cama?</legend>
    <div class="g2"><label for="c-cama">Piezas por cama<small>Si solo cabe una, pon 1</small><input id="c-cama" inputmode="numeric"></label>
    <label for="c-minCama">Tus minutos por cama<small>Opcional: preparar y retirar</small><input id="c-minCama" inputmode="decimal"></label></div>
@@ -153,7 +154,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
  <div class="head" style="margin:44px 0 6px"><div><h2 id="hExt">Extras</h2><p>Precio de cada unidad. La calculadora los multiplica por el pedido.</p></div><button data-new="extras">Agregar extra</button></div><div id="lExt"></div></div></section>
 <section id="filamento" hidden><div class="in"><div class="head"><div><h1>Filamento</h1><p>Lo que queda en cada rollo. Al registrar una impresión desde la calculadora se descuenta solo.</p></div><button data-new="filamentos">Agregar rollo</button></div><div id="lFil"></div></div></section>
 <section id="gastos" hidden><div class="in"><div class="head"><div><h1>Gastos</h1><p>Compras del taller. Marca lo que salió de tu bolsillo para no mezclarlo con tu presupuesto personal.</p></div><button data-new="gastos">Agregar gasto</button></div><div id="lGas"></div></div></section>
-<section id="mercado" hidden><div class="in"><div class="head"><div><h1>Mercado en Panamá</h1><p>Anota lo que cobran otros. Si pones precio y horas, la calculadora compara tu precio con el de ellos. Solo cuentan los confirmados.</p></div><button data-new="mercado">Agregar precio</button></div><div id="lMer"></div></div></section>
+<section id="mercado" hidden><div class="in"><div class="head"><div><h1>Mercado en Panamá</h1><p>Anota lo que cobran otros. Si pones el tipo de pieza y marcas el precio como confirmado, la calculadora se guía de él.</p></div><button data-new="mercado">Agregar precio</button></div><div id="lMer"></div></div></section>
 <section id="ajustes" hidden><div class="in"><div class="head"><div><h1>Ajustes</h1><p>Se llenan una vez. Lo marcado <span class="tag">sugerido</span> es un punto de partida: cámbialo por tu dato.</p></div></div><form class="aj" id="fAj" autocomplete="off"></form></div></section>
 </main>
 <dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>

@@ -10,10 +10,14 @@ const LINEAS=['Gaming','Sensoriales','Hogar','Empresas y souvenirs','Combos','Ot
 const ESTADOS=['Idea','Boceto','En validación','Piloto','A la venta','En pausa'];
 /* Extras que se compran por unidad. El clic se cuenta solo, con los botones del clicker. */
 const EXT0=[{id:'argolla',nombre:'Argolla',precio:''},{id:'clic',nombre:'Clic (para clickers)',precio:''},{id:'bolsita',nombre:'Bolsita',precio:''}];
+/* Tipos para comparar con lo que cobran otros. El precio sale de Mercado: solo cuentan los minoristas confirmados. */
+const TIPOS=['Llavero','Abridor de latas','Clicker','Figura articulada','Soporte de celular','Base de control','Portavasos','Gancho para bolso','Cover para tarjeta','Otro'];
+const calle=t=>{if(!t)return null;const x=D.mercado.filter(m=>m.clase===t&&m.confirmado&&num(m.precio)&&m.tipo!=='Mayorista').map(m=>num(m.precio)).sort((a,b)=>a-b),n=x.length;
+  return n?{n,min:x[0],max:x[n-1],medio:n%2?x[(n-1)/2]:(x[n/2-1]+x[n/2])/2}:null};
 const uni=n=>n<1&&Math.abs(n*100-Math.round(n*100))>1e-6?'$'+n.toFixed(3):usd(n);
 const D={extras:EXT0,piezas:[],filamentos:[],gastos:[],mercado:[],movimientos:[]},listo={};
 let aj={},ajListo=false,db=null,tab='calc',ocupado=false;
-const nueva=()=>({cliente:'min',fijo:false,v:3,cantidad:'1',cama:'',minCama:'',clicker:false,botones:'',colores:1,yaColor:false,ex:{},nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
+const nueva=()=>({cliente:'min',fijo:false,v:3,tipo:'',cantidad:'1',cama:'',minCama:'',clicker:false,botones:'',colores:1,yaColor:false,ex:{},nombre:'',filamentos:[{id:'',gramos:''}],horas:'',minutos:'',minTrabajo:'',horasDiseno:'',extras:'',piezaId:''});
 /* Antes los minutos eran por cama y los datos podían ser de la cama llena: se pasan a una sola pieza */
 const alDia=c=>{if(c.v===3)return{...nueva(),...c};const q=Math.round(num(c.cantidad)),n=c.base==='cama'&&q>1?Math.round(num(c.cama))||1:1,o={...nueva(),...c,v:3};delete o.base;
   if(n>1){o.filamentos=(c.filamentos||[]).map(f=>({...f,gramos:+(num(f.gramos)/n).toFixed(2)}));const m=Math.round((num(c.horas)*60+num(c.minutos))/n);o.horas=Math.floor(m/60);o.minutos=m%60}
@@ -40,7 +44,7 @@ const CAMPOS=['botones','nombre','cantidad','cama','minCama','horas','minutos','
 const cuantas=(c=C)=>Math.max(1,Math.round(num(c.cantidad))),tp=()=>C.cliente+(C.fijo?'F':''),A=()=>({...SUGERIDO,...aj});
 const vacio=v=>String(v??'').trim()==='';
 /* Gramos, horas y minutos son de UNA pieza. Lo que se hace una vez por cama se reparte entre las piezas. */
-const cuenta=(c=C)=>{const q=cuantas(c),cama=q>1?Math.round(num(c.cama)):0,camas=cama?Math.ceil(q/cama):0,mc=q>1?num(c.minCama):0,porPieza=num(c.minTrabajo),
+const cuenta=(c=C,suma=0)=>{const q=cuantas(c),cama=q>1?Math.round(num(c.cama)):0,camas=cama?Math.ceil(q/cama):0,mc=q>1?num(c.minCama):0,porPieza=num(c.minTrabajo),
   min=vacio(c.minTrabajo)&&!mc?'':porPieza+mc*camas/q,nb=c.clicker?Math.round(num(c.botones)):0,
   usa=D.extras.map(x=>({...x,n:x.id==='clic'&&c.clicker?nb:Math.round(num(c.ex?.[x.id]))})).filter(x=>x.n>0),ext=usa.reduce((s,x)=>s+x.n*num(x.precio),0),
   /* al cambiar de color se bota filamento y tiempo una vez por cama: con varias piezas por cama se reparte */
@@ -51,13 +55,19 @@ const cuenta=(c=C)=>{const q=cuantas(c),cama=q>1?Math.round(num(c.cama)):0,camas
   if(c.clicker&&!nb)r.falta.push('cuántos botones tiene');
   if(c.clicker&&!D.extras.some(x=>x.id==='clic'))r.falta.push('el extra Clic');
   for(const x of usa)if(!num(x.precio))r.falta.push('precio de '+x.nombre.toLowerCase());
-  r.usa=usa;r.ext=ext;r.otro=num(c.extras);r.pc=pc;r.nc=nc;r.k=k;r.camas=camas;r.minTotal=porPieza*q+mc*camas+num(c.horasDiseno)*60;r.horasTotal=r.horas*q;return r};
+  r.usa=usa;r.ext=ext;r.otro=num(c.extras);r.pc=pc;r.nc=nc;r.k=k;r.camas=camas;r.minTotal=porPieza*q+mc*camas+num(c.horasDiseno)*60;r.horasTotal=r.horas*q;
+  /* el costo pone el mínimo; si en la calle se cobra más, se sugiere el precio de la calle */
+  r.piso=r.precios;r.calle=calle(c.tipo);const a=A(),paso=a.redondeo||.01,com=a.comision/100;
+  if(r.calle)r.precios=Object.fromEntries(Object.entries(r.piso).map(([k,P])=>{if(P.mal)return[k,P];
+    let p=r.calle.medio+suma;const d=(k.startsWith('may')?1-Math.min(100,a.dctoMay)/100:1)*(k.endsWith('F')?1-a.descFijo/100:1);if(d<1)p=Math.ceil(Math.round(p*d/paso*1e6)/1e6)*paso;p=Math.round(p*100)/100;
+    if(p<=P.precio)return[k,P];const g=p-r.costo-p*com;return[k,{precio:p,ganancia:g,margen:g/p*100,porHora:r.horas?g/r.horas:0,conItbms:p*(1+a.itbms/100),calle:true}]}));
+  return r};
 /* Clickers: con los datos de un modelo de N botones se estima el de 1 a 6. Gramos y horas crecen parejo; tu trabajo y el empaque no. */
 const tabla=()=>{const n=Math.round(num(C.botones)),r0=C.clicker&&n?cuenta():null;if(!r0||r0.falta.length)return[];
-  return[...new Set([1,2,3,4,5,6,n])].sort((x,y)=>x-y).map(m=>{const k=m/n,r=cuenta({...C,botones:m,filamentos:C.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(C.horas)+num(C.minutos)/60)*k,minutos:0});
+  return[...new Set([1,2,3,4,5,6,n])].sort((x,y)=>x-y).map(m=>{const k=m/n;let r=cuenta({...C,botones:m,filamentos:C.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(C.horas)+num(C.minutos)/60)*k,minutos:0});const dif=r.piso.min.precio-r0.piso.min.precio;if(r.calle&&dif)r=cuenta({...C,botones:m,filamentos:C.filamentos.map(f=>({...f,gramos:num(f.gramos)*k})),horas:(num(C.horas)+num(C.minutos)/60)*k,minutos:0},dif);
     return{n:m,min:+r.precios.min.precio.toFixed(2),may:+r.precios.may.precio.toFixed(2),costo:r.costo,horas:r.horas,ver:r.precios[tp()].precio}})};
 const vista=()=>{const q=cuantas();$('#varias').hidden=q<2;$('#lBot').hidden=!C.clicker;$('#menos').disabled=q<2;$('#tDesde').textContent=`Pedido de ${A().cantidadMay} o más`;$('#tFijo').textContent=`Es cliente fijo (${A().descFijo}% menos)`};
-const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;$('#c-clicker').checked=!!C.clicker;$('#c-colores').value=C.colores||1;$('#c-yaColor').checked=!!C.yaColor;
+const llenaCalc=()=>{for(const k of CAMPOS)$('#c-'+k).value=C[k]??'';$('#c-fijo').checked=!!C.fijo;$('#c-clicker').checked=!!C.clicker;$('#c-colores').value=C.colores||1;$('#c-tipo').value=C.tipo||'';$('#c-yaColor').checked=!!C.yaColor;
   for(const k of['cliente'])document.querySelectorAll(`#fCalc [name=${k}]`).forEach(x=>x.checked=x.value===C[k]);
   if(C.extras||C.horasDiseno)$('#mas').open=true;pintaFils();pintaRes()};
 const opts=v=>`<option value="">Cualquiera (${usd(A().precioKilo)} el kilo)</option>`+D.filamentos.map(f=>`<option value="${esc(f.id)}"${f.id===v?' selected':''}>${esc(nomFil(f))} (quedan ${n1(f.quedan)} g)</option>`).join('')+(v&&!fil(v)?`<option value="${esc(v)}" selected>Rollo que ya no está</option>`:'');
@@ -100,8 +110,8 @@ function pintaRes(){
   const pg=pagos(P.conItbms*q),tb=tabla(),li=(t,n)=>n?`<p><span>${t}</span><b>${cost(n)}</b></p>`:'',div=1-(C.cliente==='may'?a.margenMay:a.margenMin)/100-a.comision/100;
   ponRes(`<h2>¿Y cuánto cobro?</h2>
   <div class="fact">${li('Material',mat)}${li('Máquina',maq)}${li('Mano de obra',mano)}${li('Extras',ex)}${li(`Merma (${a.merma}%)`,mer)}<p class="cr"><span>Costo de una pieza</span><b>${usd(r.costo)}</b></p></div>
-  ${P.mal?'<p class="nota ojo">El margen más la comisión pasan de 95%. Bájalos en Ajustes.</p>':`<p class="op">${usd(r.costo)} ÷ ${div.toFixed(2)}${C.fijo?` − ${a.descFijo}%`:''}<small>Para ganar ${C.cliente==='may'?a.margenMay:a.margenMin}%${a.comision?` y cubrir ${a.comision}% de comisión`:''}${C.fijo?', con descuento de cliente fijo':''}. Redondeado hacia arriba.</small></p>`}
-  <div><p class="sub">Precio de una pieza</p><div class="big">${usd(P.precio)}</div>
+  ${P.mal?'<p class="nota ojo">El margen más la comisión pasan de 95%. Bájalos en Ajustes.</p>':P.calle?`<div class="fact pago"><p><span>Lo mínimo, según tu costo</span><b>${usd(r.piso[tp()].precio)}</b></p><p><span>${esc(C.tipo)} en la calle</span><b>${usd(r.calle.medio)}</b></p>${C.cliente==='may'?`<p><span>Menos ${a.dctoMay}% por mayor</span><b>−${usd(r.calle.medio*a.dctoMay/100)}</b></p>`:''}</div>`:`<p class="op">${usd(r.costo)} ÷ ${div.toFixed(2)}${C.fijo?` − ${a.descFijo}%`:''}<small>Para ganar ${C.cliente==='may'?a.margenMay:a.margenMin}%${a.comision?` y cubrir ${a.comision}% de comisión`:''}${C.fijo?', con descuento de cliente fijo':''}. Redondeado hacia arriba.</small></p>`}
+  <div><p class="sub">Precio sugerido de una pieza</p><div class="big">${usd(P.precio)}</div>
   ${q>1?`<p class="ped">Pedido de ${q}: ${usd(P.precio*q)}</p>`:''}
   ${pinPagos(pg)}
   <p class="sub">Ganas ${usd(P.ganancia*q)}${q>1?' en todo el pedido':''}.${a.itbms?` Con ITBMS: ${usd(P.conItbms*q)}.`:''}</p></div>
@@ -111,7 +121,8 @@ function pintaRes(){
   ${r.sin.length?`<p class="nota">Todavía no incluye ${r.sin.join(' ni ')}. <button type="button" data-a="mas">Agregar</button></p>`:''}
   ${!P.mal&&P.margen<a.margenPiso?`<p class="nota ojo">Ojo: este precio te deja menos del ${a.margenPiso}% que pusiste como mínimo.</p>`:''}
   ${C.cliente==='may'&&q<a.cantidadMay?`<p class="nota">El precio mayorista es desde ${a.cantidadMay} piezas y aquí hay ${q}.</p>`:C.cliente==='min'&&q>=a.cantidadMay?`<p class="nota">Con ${q} piezas ya podría ser mayorista: ${usd(r.precios['may'+(C.fijo?'F':'')].precio)} cada una.</p>`:''}
-  ${mercado(r.horas,P.precio)}
+  ${r.calle?`<p class="nota">${r.calle.n===1?'Me guío de 1 precio':`Me guío de ${r.calle.n} precios`} de Mercado${r.calle.min<r.calle.max?`: de ${usd(r.calle.min)} a ${usd(r.calle.max)}`:''}.${P.calle?'':P.mal?'':' Tu costo pide más que eso: baja tiempo o gramos, o muestra qué la hace distinta.'} <button type="button" data-ir="mercado">Ver</button></p>`:C.tipo?`<p class="nota">Todavía no hay precios confirmados de ${esc(C.tipo.toLowerCase())}. <button type="button" data-ir="mercado">Agregar uno</button></p>`:'<p class="nota ojo">Este precio sale solo de tu costo. Escoge arriba qué tipo de pieza es para compararlo con la calle.</p>'}
+  ${r.calle?'':mercado(r.horas,P.precio)}
   <div class="acc"><button type="button" class="sun" data-a="cat">${C.piezaId&&D.piezas.some(p=>p.id===C.piezaId)?'Actualizar en el catálogo':'Guardar en el catálogo'}</button><button type="button" data-a="imp">Ya la imprimí</button><button type="button" data-a="cop">Cotizar</button></div>`);
 }
 /* el valor de la hora vive en Ajustes; aquí se puede poner sin salir de la calculadora */
@@ -234,11 +245,13 @@ function pintaGas(){
 }
 function pintaMer(){
   const M=D.mercado.slice().sort((a,b)=>(num(b.precio)>0)-(num(a.precio)>0)||(a.quien||'').localeCompare(b.quien||''));
-  $('#lMer').innerHTML=M.length?M.map(m=>`<div class="fila"><div><b>${esc(m.quien)}</b>${m.producto?`, ${esc(m.producto)}`:''}<span class="hint">${[m.tipo,num(m.horas)?`${n1(num(m.horas))} h de impresión, ${usd(num(m.precio)/num(m.horas))} por hora`:'',num(m.precio)?(m.confirmado?'Confirmado':'Por confirmar'):'',m.nota].filter(Boolean).map(esc).join(' · ')}${/^https:\/\//.test(m.link||'')?` · <a href="${esc(m.link)}" target="_blank" rel="noopener">Ver página</a>`:''}</span></div><b class="m">${num(m.precio)?usd(num(m.precio)):'Cotiza'}</b>${acc('mercado',m)}</div>`).join('')
+  $('#lMer').innerHTML=M.length?M.map(m=>`<div class="fila"><div><b>${esc(m.quien)}</b>${m.producto?`, ${esc(m.producto)}`:''}<span class="hint">${[m.clase,m.tipo,num(m.horas)?`${n1(num(m.horas))} h de impresión, ${usd(num(m.precio)/num(m.horas))} por hora`:'',num(m.precio)?(m.confirmado?'Confirmado':'Por confirmar'):'',m.nota].filter(Boolean).map(esc).join(' · ')}${/^https:\/\//.test(m.link||'')?` · <a href="${esc(m.link)}" target="_blank" rel="noopener">Ver página</a>`:''}</span></div><b class="m">${num(m.precio)?usd(num(m.precio)):'Cotiza'}</b>${acc('mercado',m)}</div>`).join('')
   :pend('mercado')||'<div class="vacio"><h3>Sin precios de la competencia</h3><p>Anota lo que veas en Instagram, ferias y tiendas.</p></div>';
 }
 for(const[id,l,t]of[['#qLinea',LINEAS,'Todas las líneas'],['#qEstado',ESTADOS,'Todos los estados']])$(id).innerHTML=`<option value="">${t}</option>`+l.map(x=>`<option>${x}</option>`).join('');
 for(const i of['#q','#qLinea','#qEstado'])$(i).addEventListener('input',pintaPiezas);
+
+$('#c-tipo').innerHTML='<option value="">Escoge una</option>'+TIPOS.map(t=>`<option>${t}</option>`).join('');
 
 /* formularios: [campo, etiqueta, tipo, opciones/ayuda, obligatorio] */
 const FORM={
@@ -246,7 +259,7 @@ const FORM={
  piezas:['pieza',[['nombre','Nombre','text','',1],['linea','Línea','sel',LINEAS],['estado','Estado','sel',ESTADOS],['precioMin','Precio minorista ($)','num'],['precioMay','Precio mayorista ($)','num'],['descripcion','Descripción','area','Qué es, para quién y qué se personaliza'],['foto','Foto','foto']]],
  filamentos:['rollo',[['color','Color','text','',1],['hex','Tono','color'],['tipo','Material','sel',['PLA','PETG','TPU','ABS','ASA','Otro']],['marca','Marca','text'],['precio','Costo del rollo ($)','num','Con ITBMS y envío',1],['peso','Gramos del rollo nuevo','num','Normalmente 1000',1],['quedan','Gramos que quedan','num','',1],['minimo','Avisar cuando queden (g)','num']]],
  gastos:['gasto',[['concepto','¿Qué compraste?','text','',1],['monto','Monto ($)','num','',1],['fecha','Fecha','date','',1],['categoria','Categoría','sel',['Impresora','Filamento','Repuestos y mantenimiento','Herramientas','Empaque','Mueble','Publicidad','Otro']],['pago','¿De dónde salió?','sel',['Mi bolsillo','Caja de Kiwi Lab']]]],
- mercado:['precio',[['quien','¿Quién vende?','text','',1],['producto','Producto','text'],['precio','Precio ($)','num','Vacío si solo cotizan'],['tipo','Tipo de precio','sel',['Minorista','Mayorista']],['horas','Horas de impresión','num','Si las sabes o las calculas'],['link','Enlace','text','Que empiece con https://'],['nota','Nota','text'],['confirmado','Precio confirmado','chk']]]
+ mercado:['precio',[['quien','¿Quién vende?','text','',1],['producto','Producto','text'],['clase','¿Qué tipo de pieza es?','sel',['',...TIPOS]],['precio','Precio ($)','num','Vacío si solo cotizan'],['tipo','Tipo de precio','sel',['Minorista','Mayorista']],['horas','Horas de impresión','num','Si las sabes o las calculas'],['link','Enlace','text','Que empiece con https://'],['nota','Nota','text'],['confirmado','Precio confirmado','chk']]]
 };
 const DEF={filamentos:{hex:'#0B61CE',tipo:'PLA',marca:'Bambu Lab',peso:'1000',minimo:'150'},piezas:{estado:'Idea',linea:'Sensoriales'},gastos:{fecha:0}};
 let dg=null;
@@ -319,7 +332,7 @@ async function deshaz(id){const m=D.movimientos.find(x=>x.id===id);if(!m||ocupad
   try{const f=fil(m.filamentoId);await db.deshacer(id);toast(f?'Gramos devueltos al rollo':'Uso borrado')}catch(x){toast(MSG(x))}finally{ocupado=false}}
 
 /* ajustes */
-const AJ=[['Lo que decides tú',[['tarifaHora','Valor de tu hora ($)','Sugerido: un poco más que el salario mínimo de la industria ($2.32 a $3.13 en la capital)'],['margenMin','Ganancia minorista (%)','Quien compra pocas piezas'],['margenMay','Ganancia mayorista (%)','Quien compra por cantidad'],['cantidadMay','Mayorista desde (piezas)','Con cuántas ya es pedido grande'],['descFijo','Descuento a cliente fijo (%)','Se resta al precio que le toca'],['abono','Abono para empezar (%)','El resto se cobra al entregar'],['envio','Envío ($)','Sugerido: Uno Express, de sucursal a sucursal, hasta 7 libras']]],
+const AJ=[['Lo que decides tú',[['tarifaHora','Valor de tu hora ($)','Sugerido: un poco más que el salario mínimo de la industria ($2.32 a $3.13 en la capital)'],['margenMin','Ganancia minorista (%)','Quien compra pocas piezas'],['margenMay','Ganancia mayorista (%)','Quien compra por cantidad'],['cantidadMay','Mayorista desde (piezas)','Con cuántas ya es pedido grande'],['dctoMay','Descuento por mayor sobre el precio de la calle (%)','Se usa cuando la pieza se compara con Mercado'],['descFijo','Descuento a cliente fijo (%)','Se resta al precio que le toca'],['abono','Abono para empezar (%)','El resto se cobra al entregar'],['envio','Envío ($)','Sugerido: Uno Express, de sucursal a sucursal, hasta 7 libras']]],
  ['Lo que pagaste',[['precioImpresora','Impresora ($)','Lo que pagaste por la A1 Combo, con ITBMS'],['precioKilo','Kilo de filamento ($)','Sugerido: PLA Basic en 3DPTY, $23.99 más ITBMS']]],
  ['Avanzado',[['tarifaLuz','Luz ($ por kWh)','Divide el total de tu recibo entre los kWh'],['watts','Consumo (watts)','95 W es el promedio de la A1 con PLA, según Bambu Lab'],['extraLuz','Extra de luz (%)','Colchón por calentamiento y alzas'],['vidaHoras','Vida útil (horas)','Horas que esperas usar la impresora antes de cambiarla'],['mantenimiento','Mantenimiento (%)','Parte del precio de la impresora que apartas para repuestos'],['colorExtra','Por cada color adicional (%)','Filamento y tiempo que se van al cambiar de color'],['merma','Merma o error (%)','Impresiones fallidas y desperdicio'],['margenPiso','Ganancia mínima (%)','Te avisa si un precio baja de aquí'],['comision','Comisión de cobro (%)','Tarjeta, Yappy comercial u otro'],['itbms','ITBMS (%)','Déjalo en 0 si no lo cobras; pregúntale a tu contador'],['redondeo','Redondear hacia arriba a ($)','0.25 sube $3.10 a $3.25; muy alto se come los descuentos']]]];
 const CLAVES=AJ.flatMap(x=>x[1].map(y=>y[0]));let sucio=false;
