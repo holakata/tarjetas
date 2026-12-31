@@ -1,7 +1,7 @@
 /* Fórmulas de Kiwi Lab. Sin pantalla: solo números. */
 const SUGERIDO={vidaHoras:5000,watts:95,tarifaLuz:0.25,extraLuz:10,mantenimiento:30,merma:10,
   margenMin:40,margenMay:25,descFijo:5,cantidadMay:12,comision:0,itbms:0,margenPiso:15,
-  precioImpresora:588.49,precioKilo:25.67,tarifaHora:4,envio:6.5,abono:50,colorExtra:20,dctoMay:30};
+  precioImpresora:588.49,precioKilo:25.67,tarifaHora:4,envio:6.5,abono:50,colorExtra:20,dctoMay:30,promo:10};
 function num(v){
   if(typeof v==='number')return isFinite(v)?v:0;
   let s=String(v??'').replace(/[^\d.,-]/g,'');
