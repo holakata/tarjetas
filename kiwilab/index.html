@@ -2,7 +2,7 @@
 <html lang="es"><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src * data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<meta name="kata-version" content="20261229162128">
+<meta name="kata-version" content="20261231134050">
 <title>Panel Kiwi Lab</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-title" content="Kiwi Lab"><meta name="theme-color" content="#0B61CE">
@@ -60,7 +60,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:2px solid var(--line)}.lin select{width:auto;min-height:44px;display:inline-block;margin:4px 0 0 8px}.mini{display:flex;gap:6px;align-items:center}.mini button{width:44px;padding:0;font-size:20px}.mini>b{min-width:28px;text-align:center;font-size:20px}
 .op{font-size:22px;font-weight:700}.op small{display:block;font-size:15px;font-weight:600}
 .paso{--c:var(--green);display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px 14px;align-items:center;border:2px solid var(--c);border-radius:22px;padding:14px;background:color-mix(in srgb,var(--c) 12%,var(--bg))}
-.paso.maq{--c:var(--sky)}.paso.man{--c:var(--orange)}.paso.mer{--c:var(--sun)}.paso.ent{--c:#8fb8ef}.paso.ext{--c:#d6a576}.pre{display:block;min-height:36px;padding:0;font-size:15px}#exts .lin{border-color:color-mix(in srgb,var(--c) 45%,var(--bg))}
+.paso.maq{--c:var(--sky)}.paso.man{--c:var(--orange)}.paso.mer{--c:var(--sun)}.paso.gan{--c:#8fb8ef}.paso.ent{--c:#8fb8ef}.paso.ext{--c:#d6a576}.pre{display:block;min-height:36px;padding:0;font-size:15px}#exts .lin{border-color:color-mix(in srgb,var(--c) 45%,var(--bg))}
 .paso>svg{width:56px;height:56px;padding:11px;border-radius:50%;background:var(--c);fill:none;stroke:#0b2447;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .paso h2{font-size:22px}.paso p{font-size:15px;color:var(--soft);line-height:1.25}.paso output{font-size:28px;font-weight:800}.w{grid-column:1/-1}.paso .q{font-weight:700;color:var(--ink);margin-top:8px}.paso .q:empty{display:none}
 .nota{background:#0a55b4;border-radius:14px;padding:12px 14px;font-size:15px}.nota.ojo{background:var(--sun);color:var(--deep);font-weight:600}.nota button{min-height:0;padding:0;background:none;color:inherit;text-decoration:underline}
@@ -102,7 +102,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    <div class="cant"><label for="c-cantidad">¿Cuántas piezas?</label><button type="button" class="b2" id="menos" aria-label="Una menos">−</button><input id="c-cantidad" inputmode="numeric"><button type="button" class="b2" id="mas1" aria-label="Una más">+</button></div>
    <label class="chk" for="c-fijo"><input id="c-fijo" type="checkbox"><span id="tFijo"></span></label>
   </fieldset>
-  <fieldset><legend>¿Qué tipo de pieza es?</legend><label for="c-tipo"><small>Para sugerirte un precio según lo que cobran otros</small><select id="c-tipo"></select></label></fieldset>
+  <fieldset><legend>¿Qué tipo de pieza es?</legend><label for="c-tipo"><small>Para compararla con lo que cobran otros</small><select id="c-tipo"></select></label></fieldset>
   <fieldset id="varias" hidden><legend>¿Cuántas caben en una cama?</legend>
    <div class="g2"><label for="c-cama">Piezas por cama<small>Si solo cabe una, pon 1</small><input id="c-cama" inputmode="numeric"></label>
    <label for="c-minCama">Tus minutos por cama<small>Opcional: preparar y retirar</small><input id="c-minCama" inputmode="decimal"></label></div>
@@ -125,6 +125,9 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
    </div>
    <div class="paso mer"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 44 41H4zM24 18v11M24 34v1.5"/></svg><div><h2><span id="tMer"></span></h2><p>Para cubrir impresiones fallidas, desperdicio e imprevistos. Se agrega sola.</p></div><output id="v-mer"></output>
    </div>
+   <div class="paso gan"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="15" cy="15" r="6"/><circle cx="33" cy="33" r="6"/><path d="M36 11 12 37"/></svg><div><h2>¿Cuánto quieres ganar?</h2><p id="t-mg"></p></div><output id="v-mg"></output>
+    <div class="w"><label for="c-mg">Porcentaje (%)<input id="c-mg" inputmode="decimal"></label></div>
+   </div>
   </fieldset>
   <details id="mas"><summary>Nombre, diseño y otro gasto (opcional)</summary><div class="g2">
    <label for="c-extras">Otro gasto ($)<small>Por pieza</small><input id="c-extras" inputmode="decimal"></label>
@@ -140,7 +143,7 @@ dialog form{display:grid;gap:14px}dialog .acc{margin-top:6px;align-items:center}
   <fieldset><legend>¿Qué lleva?</legend><label for="k-pieza">Agregar del catálogo<select id="k-pieza"></select></label><div id="k-lineas"></div></fieldset>
   <fieldset><legend>¿Quién compra?</legend><div class="seg"><label><input type="radio" name="k-cliente" value="min"><span>Minorista</span></label><label><input type="radio" name="k-cliente" value="may"><span>Mayorista</span></label></div>
    <label class="chk" for="k-fijo"><input id="k-fijo" type="checkbox"><span id="k-tFijo"></span></label>
-   <label for="k-desc">Descuento por combo (%)<small>Opcional. Te aviso si te deja muy poca ganancia.</small><input id="k-desc" inputmode="decimal"></label></fieldset>
+   <label for="k-desc">Descuento por combo (%)<small>Opcional. Si también es cliente fijo, se aplica solo el más alto.</small><input id="k-desc" inputmode="decimal"></label></fieldset>
   <fieldset>
    <div class="paso ent"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M3 12h25v22H3zM28 20h9l8 8v6H28z"/><circle cx="13" cy="36" r="4"/><circle cx="36" cy="36" r="4"/></svg><div><h2>Entrega</h2><p>Se cobra aparte de las piezas y no lleva ganancia.</p></div>
     <div class="w"><div class="seg"><label><input type="radio" name="k-envio" value=""><span>La recogen</span></label><label><input type="radio" name="k-envio" value="si"><span>Se envía</span></label></div>
